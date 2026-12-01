@@ -17,7 +17,7 @@ Future<void> main() async {
       try {
         final can = await auth.canCheckBiometrics || await auth.isDeviceSupported();
         if (!can) return true; // stub: no hardware, treat as confirmed
-        return auth.authenticate(
+        return await auth.authenticate(
           localizedReason: 'Unlock JASP',
           options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
         );
