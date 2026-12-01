@@ -30,17 +30,21 @@ describe('JwtAuthGuard', () => {
     });
     const context = ctx({ authorization: 'Bearer test-token' });
     expect(guard.canActivate(context)).toBe(true);
-    expect((context.switchToHttp().getRequest() as { user: { id: string } }).user.id).toBe(
-      PHASE1_USERS.jayan.id,
-    );
+    const user = (
+      context.switchToHttp().getRequest() as { user: { id: string; isSuperAdmin: boolean } }
+    ).user;
+    expect(user.id).toBe(PHASE1_USERS.jayan.id);
+    expect(user.isSuperAdmin).toBe(true);
   });
 
   it('accepts legacy X-User-Id for the OCR slice', () => {
     const context = ctx({ 'x-user-id': PHASE1_USERS.shinoj.id });
     expect(guard.canActivate(context)).toBe(true);
-    expect((context.switchToHttp().getRequest() as { user: { email: string } }).user.email).toBe(
-      PHASE1_USERS.shinoj.email,
-    );
+    const user = (
+      context.switchToHttp().getRequest() as { user: { email: string; isSuperAdmin: boolean } }
+    ).user;
+    expect(user.email).toBe(PHASE1_USERS.shinoj.email);
+    expect(user.isSuperAdmin).toBe(false);
   });
 
   it('rejects missing credentials', () => {

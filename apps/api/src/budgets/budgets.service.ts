@@ -17,6 +17,10 @@ export class BudgetsService {
     return this.budgets.find({ where: { ownerId: userId }, order: { year: 'DESC', month: 'DESC' } });
   }
 
+  adminList() {
+    return this.budgets.find({ order: { year: 'DESC', month: 'DESC' } });
+  }
+
   async create(userId: string, dto: CreateBudgetDto) {
     const clash = await this.budgets
       .createQueryBuilder('b')
@@ -71,6 +75,47 @@ export class BudgetsService {
       percentUsed: Number(percent.toFixed(2)),
       flagged80: percent >= budget.warnAtPercent,
       flagged100: percent >= 100,
+    };
+  }
+
+  async adminCreate(adminId: string, dto: CreateBudgetDto) {
+    return this.create(dto.ownerId ?? adminId, dto);
+  }
+
+  async adminUpdate(id: string, dto: UpdateBudgetDto) {
+    const row = await this.budgets.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Budget not found');
+    if (dto.amountInr != null) row.amountInr = roundInr(dto.amountInr);
+    if (dto.warnAtPercent != null) row.warnAtPercent = dto.warnAtPercent;
+    return this.budgets.save(row);
+  }
+
+  async adminRemove(id: string) {
+    const row = await this.budgets.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Budget not found');
+    await this.budgets.delete(id);
+    return { ok: true };
+  }
+
+  async adminStatus(_viewerId: string, id: string) {
+    const budget = await this.budgets.findOne({ where: { id } });
+    if (!budget) throw new NotFoundException('Budget not found');
+    const spentPaise = await this.expenses.spentSharedInMonth(
+      budget.year,
+      budget.month,
+      budget.categoryId,
+    );
+    const cap = inrToPaise(budget.amountInr);
+    const percent = cap === 0 ? 0 : (spentPaise / cap) * 100;
+    return {
+      budget,
+      spentInr: paiseToInr(spentPaise),
+      remainingInr: paiseToInr(cap - spentPaise),
+      percentUsed: Number(percent.toFixed(2)),
+      flagged80: percent >= budget.warnAtPercent,
+      flagged100: percent >= 100,
+      group: 'Roavan',
+      isolation: 'Status uses Roavan (shared) spend only. Personal lines are never included.',
     };
   }
 

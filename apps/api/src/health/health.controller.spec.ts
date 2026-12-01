@@ -11,7 +11,7 @@ describe('HealthController', () => {
       ok: true,
       service: 'jasp-api',
       currency: 'INR',
-      slice: 'core',
+      slice: 'core+admin',
     });
   });
 });

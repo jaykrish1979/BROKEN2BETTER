@@ -3,6 +3,11 @@ import { Type } from 'class-transformer';
 import { IsInt, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class CreateBudgetDto {
+  @ApiPropertyOptional({ description: 'Admin-only: create a budget for this user' })
+  @IsOptional()
+  @IsUUID()
+  ownerId?: string;
+
   @ApiPropertyOptional({ description: 'Omit for overall monthly budget' })
   @IsOptional()
   @IsUUID()

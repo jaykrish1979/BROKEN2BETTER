@@ -42,6 +42,15 @@ services:
     volumes:
       - jasp_uploads:/app/uploads
 
+  web:
+    build:
+      context: ./apps/web
+    container_name: jasp-admin
+    ports:
+      - "4173:80"
+    depends_on:
+      - api
+
 volumes:
   jasp_pg:
   jasp_uploads:

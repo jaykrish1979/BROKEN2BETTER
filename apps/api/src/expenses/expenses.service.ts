@@ -10,6 +10,7 @@ import { TripsService } from '../trips/trips.service';
 import { CreateExpenseDto, ExpenseQueryDto, UpdateExpenseDto } from './dto';
 import { ExpenseParticipant } from './expense-participant.entity';
 import { Expense } from './expense.entity';
+import { ADMIN_EXPENSE_VISIBILITY_SQL, canAdminSeeExpense, roavanBreakdown } from './privacy';
 import { calculateSplits, SplitParticipantInput } from './split.calculator';
 
 @Injectable()
@@ -70,48 +71,7 @@ export class ExpensesService {
 
   async update(userId: string, id: string, dto: UpdateExpenseDto) {
     const current = await this.requireOwner(userId, id);
-    if (dto.tripId) await this.trips.assertMember(userId, dto.tripId);
-    const visibility = dto.visibility ?? current.visibility;
-    const amount = dto.amountInr ?? Number(current.amountInr);
-    const splitMethod = dto.splitMethod ?? current.splitMethod;
-    const paidBy = dto.paidByUserId ?? current.paidByUserId;
-    const inputs = this.participantInputs(
-      userId,
-      visibility,
-      dto.participants ??
-        (await this.participants.find({ where: { expenseId: id } })).map((p) => ({
-          userId: p.userId,
-          percentage: p.percentage != null ? Number(p.percentage) : undefined,
-          amountInr: Number(p.shareAmountInr),
-          shares: p.shares != null ? Number(p.shares) : undefined,
-        })),
-    );
-    const lines = calculateSplits({ amountInr: amount, method: splitMethod, participants: inputs });
-    if (!lines.some((l) => l.userId === paidBy)) {
-      throw new BadRequestException('paidByUserId must be a participant');
-    }
-
-    current.paidByUserId = paidBy;
-    current.tripId = dto.tripId !== undefined ? dto.tripId : current.tripId;
-    current.categoryId = dto.categoryId !== undefined ? dto.categoryId : current.categoryId;
-    current.paymentMethodId =
-      dto.paymentMethodId !== undefined ? dto.paymentMethodId : current.paymentMethodId;
-    current.visibility = visibility;
-    current.splitMethod = splitMethod;
-    current.necessity = dto.necessity ?? current.necessity;
-    current.amountInr = roundInr(amount);
-    current.merchant = dto.merchant !== undefined ? dto.merchant : current.merchant;
-    current.note = dto.note !== undefined ? dto.note : current.note;
-    current.occurredOn = dto.occurredOn ? dto.occurredOn.slice(0, 10) : current.occurredOn;
-    await this.expenses.save(current);
-    await this.replaceParticipants(id, lines);
-    await this.audit.record({
-      actorId: userId,
-      action: 'expense.update',
-      entityType: 'expense',
-      entityId: id,
-    });
-    return this.getVisible(userId, id);
+    return this.applyMutation(userId, current, dto);
   }
 
   async remove(userId: string, id: string) {
@@ -129,26 +89,57 @@ export class ExpensesService {
   async getVisible(userId: string, id: string) {
     const expense = await this.visibleQuery(userId).andWhere('e.id = :id', { id }).getOne();
     if (!expense) throw new NotFoundException('Expense not found');
-    const parts = await this.participants.find({ where: { expenseId: id } });
-    return { ...expense, participants: parts };
+    return this.hydrate(expense);
   }
 
   async search(userId: string, query: ExpenseQueryDto) {
-    const { page, limit, skip } = normalizePage(query);
-    const qb = this.applyFilters(this.visibleQuery(userId), query);
-    const [items, total] = await qb
-      .orderBy('e.occurred_on', 'DESC')
-      .addOrderBy('e.created_at', 'DESC')
-      .skip(skip)
-      .take(limit)
-      .getManyAndCount();
-    const withParts = await Promise.all(
-      items.map(async (e) => ({
-        ...e,
-        participants: await this.participants.find({ where: { expenseId: e.id } }),
-      })),
-    );
-    return paginated(withParts, total, page, limit);
+    return this.pageQuery(this.visibleQuery(userId), query);
+  }
+
+  async adminSearch(adminId: string, query: ExpenseQueryDto) {
+    return this.pageQuery(this.adminVisibleQuery(adminId), query);
+  }
+
+  async adminGet(adminId: string, id: string) {
+    return this.hydrate(await this.requireAdminVisible(adminId, id));
+  }
+
+  async adminCreate(adminId: string, dto: CreateExpenseDto) {
+    if (dto.visibility === 'personal') {
+      throw new ForbiddenException(
+        'Super-admin only manages Roavan (shared) expenses. Personal lines stay private to their owner.',
+      );
+    }
+    return this.create(adminId, { ...dto, visibility: 'shared' });
+  }
+
+  async adminUpdate(adminId: string, id: string, dto: UpdateExpenseDto) {
+    const current = await this.requireAdminVisible(adminId, id);
+    if (dto.visibility === 'personal') {
+      throw new ForbiddenException(
+        'Cannot convert a Roavan expense into a personal line. Personal expenses stay owner-only.',
+      );
+    }
+    return this.applyMutation(adminId, current, { ...dto, visibility: 'shared' }, { skipTripMember: true });
+  }
+
+  async adminRemove(adminId: string, id: string) {
+    await this.requireAdminVisible(adminId, id);
+    await this.expenses.softDelete(id);
+    await this.audit.record({
+      actorId: adminId,
+      action: 'expense.delete',
+      entityType: 'expense',
+      entityId: id,
+    });
+    return { ok: true };
+  }
+
+  adminVisibleQuery(_adminId?: string): SelectQueryBuilder<Expense> {
+    return this.expenses
+      .createQueryBuilder('e')
+      .where('e.deleted_at IS NULL')
+      .andWhere(ADMIN_EXPENSE_VISIBILITY_SQL);
   }
 
   visibleQuery(userId: string): SelectQueryBuilder<Expense> {
@@ -246,6 +237,85 @@ export class ExpensesService {
     );
   }
 
+  private async pageQuery(qb: SelectQueryBuilder<Expense>, query: ExpenseQueryDto) {
+    const { page, limit, skip } = normalizePage(query);
+    const filtered = this.applyFilters(qb, query);
+    const [items, total] = await filtered
+      .orderBy('e.occurred_on', 'DESC')
+      .addOrderBy('e.created_at', 'DESC')
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
+    const withParts = await Promise.all(items.map((e) => this.hydrate(e)));
+    return paginated(withParts, total, page, limit);
+  }
+
+  private async hydrate(expense: Expense) {
+    const parts = await this.participants.find({ where: { expenseId: expense.id } });
+    const base = { ...expense, participants: parts };
+    if (expense.visibility !== 'shared') return base;
+    return { ...base, ...roavanBreakdown(expense, parts) };
+  }
+
+  private async applyMutation(
+    actorId: string,
+    current: Expense,
+    dto: UpdateExpenseDto,
+    opts?: { skipTripMember?: boolean },
+  ) {
+    if (dto.tripId && !opts?.skipTripMember) await this.trips.assertMember(actorId, dto.tripId);
+    const visibility = dto.visibility ?? current.visibility;
+    const amount = dto.amountInr ?? Number(current.amountInr);
+    const splitMethod = dto.splitMethod ?? current.splitMethod;
+    const paidBy = dto.paidByUserId ?? current.paidByUserId;
+    const inputs = this.participantInputs(
+      current.ownerId,
+      visibility,
+      dto.participants ??
+        (await this.participants.find({ where: { expenseId: current.id } })).map((p) => ({
+          userId: p.userId,
+          percentage: p.percentage != null ? Number(p.percentage) : undefined,
+          amountInr: Number(p.shareAmountInr),
+          shares: p.shares != null ? Number(p.shares) : undefined,
+        })),
+    );
+    const lines = calculateSplits({ amountInr: amount, method: splitMethod, participants: inputs });
+    if (!lines.some((l) => l.userId === paidBy)) {
+      throw new BadRequestException('paidByUserId must be a participant');
+    }
+
+    current.paidByUserId = paidBy;
+    current.tripId = dto.tripId !== undefined ? dto.tripId : current.tripId;
+    current.categoryId = dto.categoryId !== undefined ? dto.categoryId : current.categoryId;
+    current.paymentMethodId =
+      dto.paymentMethodId !== undefined ? dto.paymentMethodId : current.paymentMethodId;
+    current.visibility = visibility;
+    current.splitMethod = splitMethod;
+    current.necessity = dto.necessity ?? current.necessity;
+    current.amountInr = roundInr(amount);
+    current.merchant = dto.merchant !== undefined ? dto.merchant : current.merchant;
+    current.note = dto.note !== undefined ? dto.note : current.note;
+    current.occurredOn = dto.occurredOn ? dto.occurredOn.slice(0, 10) : current.occurredOn;
+    await this.expenses.save(current);
+    await this.replaceParticipants(current.id, lines);
+    await this.audit.record({
+      actorId,
+      action: 'expense.update',
+      entityType: 'expense',
+      entityId: current.id,
+    });
+    return this.hydrate(current);
+  }
+
+  private async requireAdminVisible(_adminId: string, id: string) {
+    const expense = await this.expenses.findOne({ where: { id } });
+    if (!expense || expense.deletedAt) throw new NotFoundException('Expense not found');
+    if (!canAdminSeeExpense(expense)) {
+      throw new NotFoundException('Expense not found');
+    }
+    return expense;
+  }
+
   private async requireOwner(userId: string, id: string) {
     const expense = await this.expenses.findOne({ where: { id } });
     if (!expense) throw new NotFoundException('Expense not found');
@@ -295,6 +365,19 @@ export class ExpensesService {
       .andWhere('e.occurred_on >= :from', { from })
       .andWhere('e.occurred_on <= :to', { to })
       .andWhere('e.owner_id = :ownerId', { ownerId: userId })
+      .getMany();
+    const filtered = categoryId ? all.filter((e) => e.categoryId === categoryId) : all;
+    return filtered.reduce((s, e) => s + inrToPaise(e.amountInr), 0);
+  }
+
+  /** Roavan-only spend. Never includes personal lines. */
+  async spentSharedInMonth(year: number, month: number, categoryId: string | null) {
+    const from = `${year}-${String(month).padStart(2, '0')}-01`;
+    const toDate = new Date(Date.UTC(year, month, 0));
+    const to = toDate.toISOString().slice(0, 10);
+    const all = await this.adminVisibleQuery()
+      .andWhere('e.occurred_on >= :from', { from })
+      .andWhere('e.occurred_on <= :to', { to })
       .getMany();
     const filtered = categoryId ? all.filter((e) => e.categoryId === categoryId) : all;
     return filtered.reduce((s, e) => s + inrToPaise(e.amountInr), 0);

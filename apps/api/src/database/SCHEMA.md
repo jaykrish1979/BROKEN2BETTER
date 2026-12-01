@@ -38,12 +38,21 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 | `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | `SEED_PASSWORD` (default `JaspPhase1!`) |
 | `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | same |
 
+## Super-admin
+
+Jayan (`jayan@jasp.local`) is the super-admin. `/v1/admin/*` is guarded by `SuperAdminGuard`.
+
+The shared household group is **Roavan**. Admin expense lists return **shared/Roavan rows only** — never personal lines, including Jayan’s own.
+
+Jayan and Shinoj each see only their own personal expenses. Both see Roavan totals, each person’s share, who paid, and who owes whom.
+
 ## Isolation
 
 Application queries:
 
 - Personal expenses: `visibility = 'personal' AND owner_id = current user`
 - Shared: row exists in `expense_participants` for the current user
+- Super-admin shared: all shared rows (participant check skipped)
 
 Postgres RLS (`003_rls.sql`) is defense in depth. Table owner `jasp` bypasses RLS (no `FORCE`). Connect as `jasp_app` / `jasp_app` to enforce policies. Per-request:
 

@@ -1,7 +1,12 @@
 import 'reflect-metadata';
 import * as bcrypt from 'bcrypt';
 import dataSource from './data-source';
-import { PHASE1_USERS, SYSTEM_CATEGORIES, SYSTEM_PAYMENT_METHODS } from '../users/phase1-users';
+import {
+  PHASE1_USERS,
+  ROAVAN_GROUP,
+  SYSTEM_CATEGORIES,
+  SYSTEM_PAYMENT_METHODS,
+} from '../users/phase1-users';
 import { User } from '../users/user.entity';
 import { Profile } from '../users/profile.entity';
 import { Expense } from '../expenses/expense.entity';
@@ -15,6 +20,7 @@ import { Notification } from '../notifications/notification.entity';
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'JaspPhase1!';
 
 const IDS = {
+  roavan: ROAVAN_GROUP.id,
   tripGoa: '55555555-5555-4555-8555-555555555551',
   dinner: '55555555-5555-4555-8555-555555555552',
   jayanLunch: '55555555-5555-4555-8555-555555555553',
@@ -84,6 +90,25 @@ async function run() {
   await upsertUser(PHASE1_USERS.shinoj.email, PHASE1_USERS.shinoj.id, PHASE1_USERS.shinoj.displayName, passwordHash);
 
   const trips = dataSource.getRepository(Trip);
+  const members = dataSource.getRepository(TripMember);
+  if (!(await trips.findOne({ where: { id: IDS.roavan } }))) {
+    await trips.save(
+      trips.create({
+        id: IDS.roavan,
+        ownerId: PHASE1_USERS.jayan.id,
+        name: ROAVAN_GROUP.name,
+        place: ROAVAN_GROUP.place,
+        notes: 'Shared household group. Both Jayan and Shinoj see Roavan totals, shares, who paid, and who owes whom. Personal expenses stay private.',
+      }),
+    );
+    await members.save(
+      members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.jayan.id, role: 'owner' }),
+    );
+    await members.save(
+      members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.shinoj.id, role: 'member' }),
+    );
+  }
+
   if (!(await trips.findOne({ where: { id: IDS.tripGoa } }))) {
     await trips.save(
       trips.create({
@@ -96,7 +121,6 @@ async function run() {
         notes: 'Seed trip for Jayan and Shinoj',
       }),
     );
-    const members = dataSource.getRepository(TripMember);
     await members.save(
       members.create({ tripId: IDS.tripGoa, userId: PHASE1_USERS.jayan.id, role: 'owner' }),
     );
@@ -145,13 +169,14 @@ async function run() {
     paidByUserId: PHASE1_USERS.jayan.id,
     categoryId: SYSTEM_CATEGORIES.food,
     paymentMethodId: SYSTEM_PAYMENT_METHODS.upi,
+    tripId: IDS.roavan,
     visibility: 'shared',
     splitMethod: 'equal',
     necessity: 'optional',
     amountInr: '766.50',
     currency: 'INR',
     merchant: 'Saffron Kitchen',
-    note: 'Equal split dinner',
+    note: 'Roavan equal split dinner',
     occurredOn: '2026-12-01',
     participants: [
       { userId: PHASE1_USERS.jayan.id, share: '383.25' },
@@ -239,7 +264,7 @@ async function run() {
         userId: PHASE1_USERS.jayan.id,
         kind: 'welcome',
         title: 'Welcome to JASP',
-        body: 'Phase 1 is ready. Personal expenses stay private; shared ones are visible to participants.',
+        body: 'Phase 1 is ready. Personal expenses stay private. Roavan (shared) expenses show totals, shares, who paid, and who owes whom.',
       }),
     );
   }

@@ -113,6 +113,65 @@ export class TripsService {
     return member;
   }
 
+  async adminList() {
+    return this.trips.find({ order: { startsOn: 'DESC', createdAt: 'DESC' } });
+  }
+
+  async adminGet(id: string) {
+    const trip = await this.trips.findOne({ where: { id } });
+    if (!trip || trip.deletedAt) throw new NotFoundException('Trip not found');
+    const roster = await this.members.find({ where: { tripId: id } });
+    return { ...trip, members: roster };
+  }
+
+  async adminCreate(adminId: string, dto: CreateTripDto) {
+    return this.create(adminId, dto);
+  }
+
+  async adminUpdate(id: string, dto: UpdateTripDto) {
+    const trip = await this.trips.findOne({ where: { id } });
+    if (!trip || trip.deletedAt) throw new NotFoundException('Trip not found');
+    if (dto.name != null) trip.name = dto.name.trim();
+    if (dto.place !== undefined) trip.place = dto.place ?? null;
+    if (dto.startsOn !== undefined) trip.startsOn = dto.startsOn ?? null;
+    if (dto.endsOn !== undefined) trip.endsOn = dto.endsOn ?? null;
+    if (dto.notes !== undefined) trip.notes = dto.notes ?? null;
+    await this.trips.save(trip);
+    return this.adminGet(id);
+  }
+
+  async adminRemove(adminId: string, id: string) {
+    const trip = await this.trips.findOne({ where: { id } });
+    if (!trip || trip.deletedAt) throw new NotFoundException('Trip not found');
+    await this.trips.softDelete(id);
+    await this.audit.record({
+      actorId: adminId,
+      action: 'trip.delete',
+      entityType: 'trip',
+      entityId: id,
+    });
+    return { ok: true };
+  }
+
+  async adminAddMember(tripId: string, memberId: string) {
+    await this.adminGet(tripId);
+    const existing = await this.members.findOne({ where: { tripId, userId: memberId } });
+    if (!existing) {
+      await this.members.save(this.members.create({ tripId, userId: memberId, role: 'member' }));
+    }
+    return this.adminGet(tripId);
+  }
+
+  async adminRemoveMember(tripId: string, memberId: string) {
+    const trip = await this.trips.findOne({ where: { id: tripId } });
+    if (!trip || trip.deletedAt) throw new NotFoundException('Trip not found');
+    if (memberId === trip.ownerId) {
+      throw new ForbiddenException('Cannot remove the trip owner');
+    }
+    await this.members.delete({ tripId, userId: memberId });
+    return this.adminGet(tripId);
+  }
+
   private async requireOwner(userId: string, id: string) {
     const trip = await this.trips.findOne({ where: { id } });
     if (!trip) throw new NotFoundException('Trip not found');
