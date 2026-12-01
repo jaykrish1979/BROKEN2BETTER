@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, CurrentUserId } from '../auth/current-user.decorator';
 import { SuperAdminGuard } from '../auth/super-admin.guard';
 import { AuthUser } from '../auth/auth.types';
-import { SUPER_ADMIN_EMAIL, SUPER_ADMIN_ID } from '../auth/super-admin';
+import { PARTNER_ADMINS } from '../auth/super-admin';
 import { ROAVAN_GROUP } from '../users/phase1-users';
 import { UsersService } from '../users/users.service';
 import { AdminSettingsDto } from './admin.dto';
@@ -20,10 +20,11 @@ export class AdminSettingsController {
     const me = await this.users.getMe(user.id);
     return {
       superAdmin: {
-        id: SUPER_ADMIN_ID,
-        email: SUPER_ADMIN_EMAIL,
+        id: me.id,
+        email: me.email,
         displayName: me.displayName,
       },
+      partners: PARTNER_ADMINS,
       profile: me.profile,
       api: {
         currency: 'INR',
@@ -34,7 +35,7 @@ export class AdminSettingsController {
       isolation: {
         personalExpenses: 'owner-only',
         sharedGroup: 'Roavan',
-        note: 'Jayan and Shinoj personal expenses stay private. Super-admin never returns personal lines. Roavan (shared) shows totals, shares, who paid, and who owes whom.',
+        note: 'Jayan and Shinoj are equal super-admins. Personal expenses stay private to each owner. Super-admin never returns personal lines. Roavan (shared) shows totals, shares, who paid, and who owes whom.',
       },
     };
   }
@@ -45,10 +46,11 @@ export class AdminSettingsController {
     const me = await this.users.getMe(adminId);
     return {
       superAdmin: {
-        id: SUPER_ADMIN_ID,
-        email: SUPER_ADMIN_EMAIL,
+        id: me.id,
+        email: me.email,
         displayName: me.displayName,
       },
+      partners: PARTNER_ADMINS,
       profile: me.profile,
     };
   }

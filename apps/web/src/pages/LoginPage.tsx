@@ -11,13 +11,13 @@ import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { errorMessage } from '../components/Feedback';
-import { ROAVAN, SUPER_ADMIN_EMAIL } from '../lib/constants';
-import { isJayanSuperAdmin } from '../lib/privacy';
+import { ROAVAN } from '../lib/constants';
+import { isPartnerSuperAdmin } from '../lib/privacy';
 
 export function LoginPage() {
   const { login, logout } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState(SUPER_ADMIN_EMAIL);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,9 +28,9 @@ export function LoginPage() {
     setError(null);
     try {
       const user = await login(email, password);
-      if (!isJayanSuperAdmin(user)) {
+      if (!isPartnerSuperAdmin(user)) {
         await logout();
-        setError('This console is for super-admin Jayan only.');
+        setError('This console is for Jayan and Shinoj (partner super-admins).');
         return;
       }
       navigate('/');
@@ -57,8 +57,8 @@ export function LoginPage() {
             JASP Super Admin
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Manage {ROAVAN} shared expenses, users, catalogs, and settings. Personal
-            expenses stay private to their owner.
+            Jayan and Shinoj both have full access. Manage {ROAVAN} shared expenses,
+            users, catalogs, and settings. Personal expenses stay private to their owner.
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -73,6 +73,7 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="username"
+              helperText="jayan@jasp.local or shinoj@jasp.local"
             />
             <TextField
               label="Password"

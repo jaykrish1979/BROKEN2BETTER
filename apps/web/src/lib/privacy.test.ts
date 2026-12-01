@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isJayanSuperAdmin, rejectPersonalLines, roavanBreakdown } from './privacy';
+import { isPartnerSuperAdmin, rejectPersonalLines, roavanBreakdown } from './privacy';
 
 const jayan = '11111111-1111-4111-8111-111111111111';
 const shinoj = '22222222-2222-4222-8222-222222222222';
@@ -15,9 +15,11 @@ describe('admin PWA personal-line filter', () => {
     expect(rows[0].merchant).toBe('Saffron Kitchen');
   });
 
-  it('recognizes Jayan as super-admin even without the API flag', () => {
-    expect(isJayanSuperAdmin({ email: 'jayan@jasp.local' })).toBe(true);
-    expect(isJayanSuperAdmin({ email: 'shinoj@jasp.local' })).toBe(false);
+  it('recognizes both partners as super-admins even without the API flag', () => {
+    expect(isPartnerSuperAdmin({ email: 'jayan@jasp.local' })).toBe(true);
+    expect(isPartnerSuperAdmin({ email: 'shinoj@jasp.local' })).toBe(true);
+    expect(isPartnerSuperAdmin({ id: shinoj })).toBe(true);
+    expect(isPartnerSuperAdmin({ email: 'friend@jasp.local' })).toBe(false);
   });
 
   it('shows Roavan total, shares, payer, and who owes whom', () => {

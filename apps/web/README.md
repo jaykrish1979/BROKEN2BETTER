@@ -1,8 +1,8 @@
 # JASP Super Admin PWA
 
-Installable Material 3 console for **Jayan** (`jayan@jasp.local`). Manages the **Roavan** shared group, users, catalogs, budgets, settlements, and settings.
+Installable Material 3 console for **Jayan** and **Shinoj** (equal partner super-admins). Manages the **Roavan** shared group, users, catalogs, budgets, settlements, and settings.
 
-Personal expenses stay owner-only. This app never lists Jayan’s or Shinoj’s personal lines.
+Personal expenses stay owner-only. This app never lists either partner’s personal lines.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ npm test
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 — sign in as `jayan@jasp.local` / `JaspPhase1!`.
+Open http://127.0.0.1:5173 — sign in as `jayan@jasp.local` or `shinoj@jasp.local` / `JaspPhase1!`.
 
 Use the deployed API instead:
 

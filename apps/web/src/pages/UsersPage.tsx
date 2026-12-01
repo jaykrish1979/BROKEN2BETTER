@@ -86,7 +86,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        subtitle="Create and manage JASP accounts. Super-admin Jayan cannot be deactivated."
+        subtitle="Create and manage JASP accounts. Partner super-admins (Jayan and Shinoj) cannot be deactivated."
         actionLabel="Add user"
         onAction={startCreate}
       />

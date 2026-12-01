@@ -8,6 +8,7 @@ import { ROAVAN, THEMES } from '../lib/constants';
 
 type Settings = {
   superAdmin: { id: string; email: string; displayName: string };
+  partners?: { id: string; email: string; displayName: string }[];
   profile: { locale: string; currency: string; theme: string; timezone: string };
   group?: { id: string; name: string };
   isolation?: { note: string; sharedGroup: string };
@@ -58,15 +59,32 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Console profile, theme, and isolation policy." />
+      <PageHeader
+        title="Settings"
+        subtitle="Jayan and Shinoj are equal partner super-admins. Each edits their own profile."
+      />
       <Alert severity="info" sx={{ mb: 3 }}>
         {settings?.isolation?.note ??
-          `Personal expenses stay owner-only. Super-admin manages ${ROAVAN} shared expenses, catalogs, users, and settings.`}
+          `Personal expenses stay owner-only. Both partners manage ${ROAVAN} shared expenses, catalogs, users, and settings.`}
       </Alert>
+      {(settings?.partners ?? []).length > 0 && (
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>
+              Partners
+            </Typography>
+            {settings?.partners?.map((p) => (
+              <Typography key={p.id} variant="body2">
+                {p.displayName} · {p.email}
+              </Typography>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>
-            Super-admin profile
+            Your profile
           </Typography>
           <Stack spacing={2} sx={{ maxWidth: 480 }}>
             <TextField

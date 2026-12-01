@@ -73,7 +73,7 @@ export function AppShell() {
           </Typography>
           {!compact && (
             <Typography variant="caption" color="text.secondary">
-              Super-admin · {ROAVAN}
+              Partners · {ROAVAN}
             </Typography>
           )}
         </Box>

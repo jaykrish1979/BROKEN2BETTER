@@ -39,7 +39,7 @@ describe('expense privacy (personal owner-only)', () => {
     expect(canSeeExpense({ id: jayan }, jayanPersonal)).toBe(true);
   });
 
-  it('never returns personal lines on the super-admin console, including Jayan own', () => {
+  it('never returns personal lines on the super-admin console, including either partner own', () => {
     expect(canAdminSeeExpense(shinojPersonal)).toBe(false);
     expect(canAdminSeeExpense(jayanPersonal)).toBe(false);
     expect(canAdminSeeExpense(shared)).toBe(true);
@@ -65,8 +65,9 @@ describe('expense privacy (personal owner-only)', () => {
     expect(view.owes).toEqual([{ fromUserId: shinoj, toUserId: jayan, amountInr: '383.25' }]);
   });
 
-  it('lets super-admin see shared expenses even without a participant row', () => {
+  it('lets either partner super-admin see shared expenses even without a participant row', () => {
     expect(canSeeExpense({ id: jayan, isSuperAdmin: true }, sharedJayanNotOn)).toBe(true);
+    expect(canSeeExpense({ id: shinoj, isSuperAdmin: true }, sharedJayanNotOn)).toBe(true);
   });
 
   it('keeps shared expenses participant-scoped for non-admins', () => {

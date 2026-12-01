@@ -141,7 +141,7 @@ export class UsersService {
     const user = await this.users.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     if (isSuperAdminUser(user) && dto.isActive === false) {
-      throw new ForbiddenException('Cannot deactivate the super-admin');
+      throw new ForbiddenException('Cannot deactivate a partner super-admin');
     }
     const patch: Partial<User> = {};
     if (dto.displayName) patch.displayName = dto.displayName.trim();
@@ -168,7 +168,7 @@ export class UsersService {
     const user = await this.users.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     if (isSuperAdminUser(user)) {
-      throw new ForbiddenException('Cannot delete the super-admin');
+      throw new ForbiddenException('Cannot delete a partner super-admin');
     }
     await this.users.update(id, { isActive: false });
     return { ok: true, id, isActive: false };

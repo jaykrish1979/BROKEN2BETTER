@@ -40,11 +40,11 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 
 ## Super-admin
 
-Jayan (`jayan@jasp.local`) is the super-admin. `/v1/admin/*` is guarded by `SuperAdminGuard`.
+Jayan and Shinoj are equal partner super-admins. `/v1/admin/*` is guarded by `SuperAdminGuard`.
 
-The shared household group is **Roavan**. Admin expense lists return **shared/Roavan rows only** — never personal lines, including Jayan’s own.
+The shared household group is **Roavan**. Admin expense lists return **shared/Roavan rows only** — never personal lines, including either partner’s own.
 
-Jayan and Shinoj each see only their own personal expenses. Both see Roavan totals, each person’s share, who paid, and who owes whom.
+Each person sees only their own personal expenses. Both see Roavan totals, each person’s share, who paid, and who owes whom.
 
 ## Isolation
 

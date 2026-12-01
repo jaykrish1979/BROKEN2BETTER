@@ -1,10 +1,13 @@
-import { JAYAN_ID, ROAVAN, SUPER_ADMIN_EMAIL } from './constants';
+import { PARTNER_ADMINS, ROAVAN } from './constants';
 
-export function isJayanSuperAdmin(user: { id?: string; email?: string; isSuperAdmin?: boolean } | null | undefined): boolean {
+export function isPartnerSuperAdmin(
+  user: { id?: string; email?: string; isSuperAdmin?: boolean } | null | undefined,
+): boolean {
   if (!user) return false;
   if (user.isSuperAdmin) return true;
-  if (user.id === JAYAN_ID) return true;
-  return (user.email ?? '').toLowerCase() === SUPER_ADMIN_EMAIL;
+  if (user.id && PARTNER_ADMINS.some((p) => p.id === user.id)) return true;
+  const email = (user.email ?? '').toLowerCase();
+  return PARTNER_ADMINS.some((p) => p.email === email);
 }
 
 export type ShareLine = { userId: string; shareAmountInr: string };

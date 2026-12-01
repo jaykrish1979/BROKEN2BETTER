@@ -42,9 +42,9 @@ Storage is **local disk** (`apps/api/uploads`). DigitalOcean Spaces is stubbed (
 
 ## Super-admin PWA
 
-Installable console for **Jayan** (`jayan@jasp.local`). It manages users, catalogs, budgets, settlements, settings, and **Roavan** (shared) expenses.
+Installable console for **Jayan** and **Shinoj** (equal partner super-admins). It manages users, catalogs, budgets, settlements, settings, and **Roavan** (shared) expenses.
 
-Jayan and Shinoj personal expenses stay private. The admin UI never lists personal lines. Roavan expenses show totals, each person’s share, who paid, and who owes whom.
+Personal expenses stay private to each owner. The admin UI never lists personal lines. Roavan expenses show totals, each person’s share, who paid, and who owes whom.
 
 ```bash
 docker compose up -d postgres
@@ -53,7 +53,7 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 cd apps/web && npm install && npm test && npm run dev
 ```
 
-Open http://127.0.0.1:5173 and sign in as `jayan@jasp.local` / `JaspPhase1!`. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
+Open http://127.0.0.1:5173 and sign in as `jayan@jasp.local` or `shinoj@jasp.local` / `JaspPhase1!`. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
 
 Whole stack including the PWA on port 4173: `docker compose up --build`.
 

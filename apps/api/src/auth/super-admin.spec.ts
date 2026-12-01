@@ -10,9 +10,15 @@ describe('isSuperAdminUser', () => {
     expect(isSuperAdminUser({ id: PHASE1_USERS.jayan.id })).toBe(true);
   });
 
-  it('does not treat Shinoj as super-admin', () => {
-    expect(isSuperAdminUser(PHASE1_USERS.shinoj)).toBe(false);
-    expect(isSuperAdminUser({ email: PHASE1_USERS.shinoj.email })).toBe(false);
+  it('treats Shinoj as an equal partner super-admin', () => {
+    expect(isSuperAdminUser(PHASE1_USERS.shinoj)).toBe(true);
+    expect(isSuperAdminUser({ email: 'SHINOJ@jasp.local' })).toBe(true);
+    expect(isSuperAdminUser({ id: PHASE1_USERS.shinoj.id })).toBe(true);
+  });
+
+  it('does not treat an unknown user as super-admin', () => {
+    expect(isSuperAdminUser({ email: 'friend@jasp.local' })).toBe(false);
+    expect(isSuperAdminUser({ id: '99999999-9999-4999-8999-999999999999' })).toBe(false);
   });
 });
 
@@ -29,9 +35,19 @@ describe('SuperAdminGuard', () => {
     expect(guard.canActivate(ctx({ ...PHASE1_USERS.jayan, isSuperAdmin: true }))).toBe(true);
   });
 
-  it('rejects Shinoj', () => {
+  it('allows Shinoj', () => {
+    expect(guard.canActivate(ctx({ ...PHASE1_USERS.shinoj, isSuperAdmin: true }))).toBe(true);
+  });
+
+  it('rejects a non-partner', () => {
     expect(() =>
-      guard.canActivate(ctx({ ...PHASE1_USERS.shinoj, isSuperAdmin: false })),
+      guard.canActivate(
+        ctx({
+          id: '99999999-9999-4999-8999-999999999999',
+          email: 'friend@jasp.local',
+          isSuperAdmin: false,
+        }),
+      ),
     ).toThrow(ForbiddenException);
   });
 });

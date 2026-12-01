@@ -1,7 +1,7 @@
 /**
  * Personal expenses are visible only to their owner.
  * Jayan never sees Shinoj's personal lines; Shinoj never sees Jayan's.
- * Super-admin APIs never return personal lines at all — only Roavan (shared) expenses.
+ * Super-admin APIs (Jayan and Shinoj) never return personal lines — only Roavan (shared) expenses.
  */
 export const ROAVAN_GROUP_NAME = 'Roavan';
 

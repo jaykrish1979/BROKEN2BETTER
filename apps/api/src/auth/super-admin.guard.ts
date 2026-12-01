@@ -7,7 +7,9 @@ export class SuperAdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<{ user?: AuthUser }>();
     if (!isSuperAdminUser(request.user) && !request.user?.isSuperAdmin) {
-      throw new ForbiddenException('Super-admin only. Sign in as Jayan (jayan@jasp.local).');
+      throw new ForbiddenException(
+        'Super-admin only. Sign in as Jayan or Shinoj (jayan@jasp.local / shinoj@jasp.local).',
+      );
     }
     return true;
   }

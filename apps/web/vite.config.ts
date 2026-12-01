@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'JASP Super Admin',
         short_name: 'JASP Admin',
-        description: 'Joint And Shared Payments super-admin console for Jayan',
+        description: 'Joint And Shared Payments super-admin console for Jayan and Shinoj',
         theme_color: '#0F766E',
         background_color: '#0B1120',
         display: 'standalone',

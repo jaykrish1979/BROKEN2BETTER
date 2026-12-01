@@ -44,7 +44,7 @@ describe('JwtAuthGuard', () => {
       context.switchToHttp().getRequest() as { user: { email: string; isSuperAdmin: boolean } }
     ).user;
     expect(user.email).toBe(PHASE1_USERS.shinoj.email);
-    expect(user.isSuperAdmin).toBe(false);
+    expect(user.isSuperAdmin).toBe(true);
   });
 
   it('rejects missing credentials', () => {

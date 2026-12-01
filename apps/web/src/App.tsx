@@ -2,7 +2,7 @@ import { Alert, Box, Button, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider';
-import { isJayanSuperAdmin } from './lib/privacy';
+import { isPartnerSuperAdmin } from './lib/privacy';
 import { AppShell } from './layout/AppShell';
 import { BudgetsPage } from './pages/BudgetsPage';
 import { CategoriesPage, PaymentMethodsPage } from './pages/CatalogPages';
@@ -17,14 +17,14 @@ import { UsersPage } from './pages/UsersPage';
 function Guard({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (!isJayanSuperAdmin(user)) {
+  if (!isPartnerSuperAdmin(user)) {
     return (
       <Box sx={{ p: 4, maxWidth: 560 }}>
         <Typography variant="h5" gutterBottom>
           Super-admin only
         </Typography>
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Sign in as Jayan (jayan@jasp.local). This console never shows personal expenses.
+          Sign in as Jayan or Shinoj. This console never shows personal expenses.
         </Alert>
         <Button href="/login" variant="contained">
           Back to sign in
