@@ -1,51 +1,66 @@
-# Attachments schema (receipt OCR slice)
+# JASP PostgreSQL schema
 
-Local/dev storage is enough. DigitalOcean Spaces is a later swap, not a Phase 1 dependency.
+Currency is **INR**. Phase 1 users: **Jayan** and **Shinoj**. OTP is skipped.
 
-## Tables
-
-### `users` (stub)
-
-Stable UUIDs for Jayan and Shinoj so `attachments.owner_id` can FK before the auth slice lands. Email + password JWT is out of this PR. OTP is skipped.
-
-| id | email | display_name |
-| --- | --- | --- |
-| `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | Jayan |
-| `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | Shinoj |
-
-### `attachments`
-
-Receipt image (or metadata-only row if the file is still on-device).
-
-| column | notes |
-| --- | --- |
-| `owner_id` | Phase 1 user. Header `X-User-Id` until JWT. |
-| `expense_id` | Nullable. Expenses table is not in this slice. |
-| `storage_backend` | `local` (default) or `spaces` (unused). |
-| `storage_key` | Path under `UPLOADS_DIR`, or `pending/{owner}/{uuid}` when no bytes yet. |
-| `checksum_sha256` | Set when bytes are stored. |
-| `deleted_at` | Soft delete. |
-
-### `receipt_ocr_results`
-
-On-device ML Kit (or later cloud) parse posted by the app.
-
-| column | notes |
-| --- | --- |
-| `engine` | `mlkit` now; `cloud_vision` / `textract` reserved. |
-| `parsed_amount_inr` | INR, rupees with paise. |
-| `confidence` | JSON `{ amount, merchant, date }` 0–1. |
+Local/dev storage is enough. DigitalOcean Spaces stays a stub (`SpacesObjectStorage`) until `STORAGE_BACKEND=spaces`.
 
 ## Apply
 
 ```bash
-docker compose up -d postgres   # runs sql/001_attachments.sql on empty volume
-# or, against an existing DB:
-cd apps/api && npm run migration:run
+docker compose up -d postgres   # empty volume runs sql/001 + 002 + 003
+cd apps/api && cp .env.example .env && npm install && npm run migration:run && npm run seed
 ```
+
+## Tables
+
+| table | purpose |
+| --- | --- |
+| `users` | Email + BCrypt `password_hash`, optional `google_sub`. Stable UUIDs for Jayan/Shinoj. |
+| `profiles` | Locale `en-IN`, currency `INR`, theme, timezone `Asia/Calcutta`. |
+| `refresh_tokens` | SHA-256 of refresh token, expiry, revoke. |
+| `categories` | System catalog + per-user custom. |
+| `payment_methods` | System catalog (UPI, cash, cards, net banking) + custom. |
+| `trips` / `trip_members` | Shared trip groups. |
+| `expenses` | Personal (`owner_id` only) or shared. `necessity` necessary/optional/luxury. |
+| `expense_participants` | Split lines (equal / percentage / custom / shares). |
+| `settlements` | Recorded paybacks. Suggested nets are computed, not stored. |
+| `budgets` | Monthly overall or per-category; 80%/100% flags in-app. |
+| `recurring_expenses` | Templates; `POST /v1/recurring/:id/generate` materializes an expense. |
+| `notifications` | In-app (push later). |
+| `attachments` | Receipt files. `storage_backend` `local` or `spaces`. |
+| `receipt_ocr_results` | ML Kit / future cloud parse. |
+| `audit_logs` | Create/update/delete trail. |
+
+### Phase 1 users
+
+| id | email | password (after seed) |
+| --- | --- | --- |
+| `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | `SEED_PASSWORD` (default `JaspPhase1!`) |
+| `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | same |
+
+## Isolation
+
+Application queries:
+
+- Personal expenses: `visibility = 'personal' AND owner_id = current user`
+- Shared: row exists in `expense_participants` for the current user
+
+Postgres RLS (`003_rls.sql`) is defense in depth. Table owner `jasp` bypasses RLS (no `FORCE`). Connect as `jasp_app` / `jasp_app` to enforce policies. Per-request:
+
+```sql
+SELECT set_config('jasp.user_id', '<uuid>', true);
+```
+
+Helper: `withUserRls(dataSource, userId, fn)` in `rls.context.ts`.
+
+## Settlements
+
+`net[user] = merchant payments − own shares + paybacks sent − paybacks received`.
+
+Positive net means others owe that user. `simplifyDebts` produces suggested transfers.
 
 ## Spaces later
 
 1. Set `STORAGE_BACKEND=spaces` and Spaces env vars.
-2. Implement `SpacesObjectStorage` (stub in `src/attachments/storage/spaces-storage.ts`).
-3. Keep `storage_key` as the object key; no table change required.
+2. Implement `SpacesObjectStorage.put()`.
+3. Keep `storage_key` as the object key; no table change.

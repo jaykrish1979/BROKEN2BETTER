@@ -1,4 +1,4 @@
-name: api-ocr
+name: api
 
 on:
   push:

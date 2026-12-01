@@ -17,5 +17,31 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: ./apps/api
+    container_name: jasp-api
+    environment:
+      PORT: 3000
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: jasp
+      DATABASE_PASSWORD: jasp
+      DATABASE_NAME: jasp
+      JWT_ACCESS_SECRET: dev-access-secret-change-me
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_DAYS: 7
+      SEED_PASSWORD: JaspPhase1!
+      STORAGE_BACKEND: local
+      UPLOADS_DIR: /app/uploads
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - jasp_uploads:/app/uploads
+
 volumes:
   jasp_pg:
+  jasp_uploads:
