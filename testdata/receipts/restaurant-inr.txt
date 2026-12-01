@@ -1,0 +1,18 @@
+TAX INVOICE
+SAFFRON KITCHEN
+MG Road, Bengaluru
+GSTIN 29AAAAA0000A1Z5
+Date: 01/12/2026
+Bill No: SK-4412
+
+Butter Chicken        450.00
+Garlic Naan x2        160.00
+Mango Lassi           120.00
+
+Subtotal              730.00
+CGST 2.5%              18.25
+SGST 2.5%              18.25
+Grand Total           766.50
+
+Amount Payable  Rs. 766.50
+Thank you. Visit again.

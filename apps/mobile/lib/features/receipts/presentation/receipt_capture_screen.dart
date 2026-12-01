@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../../seed/phase1_users.dart';
+import '../data/attachments_api.dart';
+import '../data/mlkit_ocr_engine.dart';
+import '../data/receipt_parser.dart';
+import '../domain/ocr_engine.dart';
+import '../domain/parsed_receipt.dart';
+import 'receipt_prefill.dart';
+
+/// OCR-only demo. Not the full JASP expense UI.
+class ReceiptCaptureScreen extends StatefulWidget {
+  const ReceiptCaptureScreen({
+    super.key,
+    required this.ocrEngine,
+    required this.parser,
+    required this.api,
+    this.picker,
+  });
+
+  final OcrEngine ocrEngine;
+  final ReceiptParser parser;
+  final AttachmentsApi api;
+  final ImagePicker? picker;
+
+  @override
+  State<ReceiptCaptureScreen> createState() => _ReceiptCaptureScreenState();
+}
+
+class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
+  final _prefill = ReceiptPrefillController();
+  final _amount = TextEditingController();
+  final _merchant = TextEditingController();
+  final _date = TextEditingController();
+  final _raw = TextEditingController();
+
+  bool _busy = false;
+  String? _status;
+  String? _attachmentId;
+  Phase1User _user = phase1Jayan;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _merchant.dispose();
+    _date.dispose();
+    _raw.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    final permission = source == ImageSource.camera ? Permission.camera : Permission.photos;
+    final status = await permission.request();
+    if (!status.isGranted && !status.isLimited) {
+      setState(() => _status = 'Permission denied for ${source.name}');
+      return;
+    }
+
+    final picker = widget.picker ?? ImagePicker();
+    final file = await picker.pickImage(source: source, imageQuality: 85);
+    if (file == null) return;
+
+    setState(() {
+      _busy = true;
+      _status = 'Running ${widget.ocrEngine.name}…';
+    });
+
+    try {
+      final ocr = await widget.ocrEngine.recognizeFromPath(file.path);
+      final parsed = widget.parser.parse(ocr.rawText);
+      _apply(parsed);
+      setState(() => _status = 'Parsed. Review prefill, then attach.');
+    } catch (e) {
+      setState(() => _status = 'OCR failed: $e');
+    } finally {
+      setState(() => _busy = false);
+    }
+  }
+
+  void _apply(ParsedReceipt parsed) {
+    final draft = _prefill.fromParsed(parsed);
+    _amount.text = draft.amountInr ?? '';
+    _merchant.text = draft.merchant ?? '';
+    _date.text = draft.date == null
+        ? ''
+        : '${draft.date!.year.toString().padLeft(4, '0')}-${draft.date!.month.toString().padLeft(2, '0')}-${draft.date!.day.toString().padLeft(2, '0')}';
+    _raw.text = draft.rawText ?? '';
+  }
+
+  Future<void> _attachMetadata() async {
+    widget.api.user = _user;
+    setState(() {
+      _busy = true;
+      _status = 'Posting metadata…';
+    });
+    try {
+      final meta = await widget.api.createMetadata(
+        originalFilename: 'receipt.jpg',
+        mimeType: 'image/jpeg',
+        byteSize: utf8Length(_raw.text),
+      );
+      _attachmentId = meta['id'] as String?;
+      if (_attachmentId != null && _raw.text.isNotEmpty) {
+        await widget.api.postOcr(
+          attachmentId: _attachmentId!,
+          engine: widget.ocrEngine.name,
+          parsed: widget.parser.parse(_raw.text),
+        );
+      }
+      setState(() => _status = 'Saved attachment $_attachmentId');
+    } catch (e) {
+      setState(() => _status = 'API not reachable (ok in local OCR-only tests): $e');
+    } finally {
+      setState(() => _busy = false);
+    }
+  }
+
+  int utf8Length(String s) => s.length;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('JASP receipt OCR')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SegmentedButton<Phase1User>(
+            segments: const [
+              ButtonSegment(value: phase1Jayan, label: Text('Jayan')),
+              ButtonSegment(value: phase1Shinoj, label: Text('Shinoj')),
+            ],
+            selected: {_user},
+            onSelectionChanged: (set) => setState(() => _user = set.first),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'On-device ML Kit. INR parse. Camera or gallery. '
+            'This is not the full expense app.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Camera'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library),
+                  label: const Text('Gallery'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _merchant,
+            decoration: const InputDecoration(labelText: 'Merchant (prefill)'),
+          ),
+          TextField(
+            controller: _amount,
+            decoration: const InputDecoration(labelText: 'Amount INR (prefill)'),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          TextField(
+            controller: _date,
+            decoration: const InputDecoration(labelText: 'Date YYYY-MM-DD (prefill)'),
+          ),
+          TextField(
+            controller: _raw,
+            decoration: const InputDecoration(labelText: 'Raw OCR text'),
+            maxLines: 8,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonal(
+            onPressed: _busy ? null : _attachMetadata,
+            child: const Text('Post metadata + OCR (optional API)'),
+          ),
+          if (_busy) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+          if (_status != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_status!),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lets tests inject a scripted engine without Android.
+class ReceiptCaptureHarness extends StatelessWidget {
+  const ReceiptCaptureHarness({super.key, required this.engine});
+
+  final OcrEngine engine;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.teal,
+        brightness: Brightness.dark,
+      ),
+      home: ReceiptCaptureScreen(
+        ocrEngine: engine,
+        parser: ReceiptParser(),
+        api: AttachmentsApi(baseUrl: 'http://127.0.0.1:3000/v1'),
+      ),
+    );
+  }
+}
+
+/// Production entry uses ML Kit. Close the recognizer from [main] if needed.
+Widget buildOcrApp() {
+  return ReceiptCaptureHarness(engine: MlKitOcrEngine());
+}

@@ -1,0 +1,11 @@
+INDIAN OIL
+Jayanagar Filling Station
+Invoice Date 15-11-2026 18:42
+Vehicle KA-01-AB-1234
+Product: Petrol
+Rate/L ₹102.45
+Volume 20.000 L
+Amount INR 2,049.00
+Total Amount ₹2,049.00
+Cash
+Thank You

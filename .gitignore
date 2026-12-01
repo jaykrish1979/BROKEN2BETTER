@@ -3,3 +3,38 @@ SCORE CARD Feb 2026.pdf
 fee schedule.csv
 BROKEN2BETTER/
 .DS_Store
+Thumbs.db
+
+# Node / NestJS
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.local
+*.tsbuildinfo
+
+# Local receipt uploads (dev disk backend)
+/uploads/
+apps/api/uploads/**
+!apps/api/uploads/.gitkeep
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+android/.gradle/
+android/local.properties
+*.apk
+*.aab
+*.ipa
+
+# Test / IDE
+.vscode/
+.DS_Store
