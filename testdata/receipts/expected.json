@@ -1,0 +1,17 @@
+{
+  "restaurant-inr.txt": {
+    "merchantContains": "SAFFRON KITCHEN",
+    "amountPaise": 76650,
+    "date": "2026-12-01"
+  },
+  "fuel-inr.txt": {
+    "merchantContains": "INDIAN OIL",
+    "amountPaise": 204900,
+    "date": "2026-11-15"
+  },
+  "grocery-inr.txt": {
+    "merchantContains": "FRESH MART",
+    "amountPaise": 40250,
+    "date": "2026-03-12"
+  }
+}

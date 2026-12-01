@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jasp-postgres
+    environment:
+      POSTGRES_USER: jasp
+      POSTGRES_PASSWORD: jasp
+      POSTGRES_DB: jasp
+    ports:
+      - "5432:5432"
+    volumes:
+      - jasp_pg:/var/lib/postgresql/data
+      - ./apps/api/src/database/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jasp -d jasp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jasp_pg:
