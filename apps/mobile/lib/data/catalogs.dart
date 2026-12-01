@@ -64,6 +64,9 @@ const seededCategories = <CatalogItem>[
 const seededPaymentMethods = <CatalogItem>[
   CatalogItem(id: 'pay-cash', name: 'Cash', iconName: 'payments'),
   CatalogItem(id: 'pay-upi', name: 'UPI', iconName: 'qr_code_2'),
+  CatalogItem(id: 'pay-gpay', name: 'Google Pay', iconName: 'qr_code_2'),
+  CatalogItem(id: 'pay-phonepe', name: 'PhonePe', iconName: 'qr_code_2'),
+  CatalogItem(id: 'pay-paytm', name: 'Paytm', iconName: 'account_balance_wallet'),
   CatalogItem(id: 'pay-credit', name: 'Credit card', iconName: 'credit_card'),
   CatalogItem(id: 'pay-debit', name: 'Debit card', iconName: 'credit_score'),
   CatalogItem(id: 'pay-netbanking', name: 'Net banking', iconName: 'account_balance'),

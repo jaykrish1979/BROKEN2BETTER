@@ -39,12 +39,16 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
   final _merchant = TextEditingController();
   final _date = TextEditingController();
   final _raw = TextEditingController();
+  final _category = TextEditingController();
+  final _payment = TextEditingController();
+  final _notes = TextEditingController();
 
   bool _busy = false;
   String? _status;
   String? _attachmentId;
   Phase1User _user = phase1Jayan;
   ExpensePrefill? _draft;
+  List<ReceiptLineItem> _lineItems = const [];
 
   @override
   void dispose() {
@@ -52,6 +56,9 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
     _merchant.dispose();
     _date.dispose();
     _raw.dispose();
+    _category.dispose();
+    _payment.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -87,12 +94,16 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
   void _apply(ParsedReceipt parsed) {
     final draft = _prefill.fromParsed(parsed, attachmentId: _attachmentId);
     _draft = draft;
+    _lineItems = parsed.lineItems;
     _amount.text = draft.amountInr ?? '';
     _merchant.text = draft.merchant ?? '';
     _date.text = draft.date == null
         ? ''
         : '${draft.date!.year.toString().padLeft(4, '0')}-${draft.date!.month.toString().padLeft(2, '0')}-${draft.date!.day.toString().padLeft(2, '0')}';
     _raw.text = draft.rawText ?? '';
+    _category.text = draft.categoryName ?? '';
+    _payment.text = draft.paymentMethodName ?? '';
+    _notes.text = draft.notes ?? '';
   }
 
   ExpensePrefill _currentDraft() {
@@ -106,6 +117,11 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
       date: date ?? _draft?.date,
       attachmentId: _attachmentId,
       rawText: _raw.text,
+      categoryName: _category.text.trim().isEmpty ? null : _category.text.trim(),
+      paymentMethodName: _payment.text.trim().isEmpty ? null : _payment.text.trim(),
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      source: _draft?.source,
+      upiApp: _draft?.upiApp,
     );
   }
 
@@ -156,7 +172,7 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'On-device ML Kit. Prefills amount, merchant, and date on the expense form.',
+            'On-device ML Kit. Receipts and UPI screenshots (GPay, PhonePe, Paytm) prefill amount, merchant, date, category, and payment method. Line items are added to notes when they can be read. Personal vs Roavan is unchanged.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -194,6 +210,34 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
           TextField(
             controller: _date,
             decoration: const InputDecoration(labelText: 'Date YYYY-MM-DD (prefill)'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _category,
+            decoration: const InputDecoration(labelText: 'Category (suggested)'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _payment,
+            decoration: const InputDecoration(labelText: 'Payment method (from UPI app or receipt)'),
+          ),
+          const SizedBox(height: 8),
+          if (_lineItems.isNotEmpty) ...[
+            Text('Line items', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            for (final item in _lineItems)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.description),
+                trailing: Text(item.amount.label),
+              ),
+            const SizedBox(height: 8),
+          ],
+          TextField(
+            controller: _notes,
+            decoration: const InputDecoration(labelText: 'Notes (line items / paid via)'),
+            maxLines: 4,
           ),
           const SizedBox(height: 8),
           TextField(

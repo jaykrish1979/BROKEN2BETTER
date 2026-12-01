@@ -15,6 +15,15 @@ class _OfflineClient extends http.BaseClient {
 }
 
 void main() {
+  test('default API is jasp.roavan.in; retired Droplet URL is remapped', () {
+    expect(const AppSettings().apiBaseUrl, kDefaultApiBaseUrl);
+    expect(kDefaultApiBaseUrl, 'https://jasp.roavan.in/v1');
+    expect(
+      AppSettings.fromJson({'apiBaseUrl': 'http://168.144.30.44:3000/v1'}).apiBaseUrl,
+      kDefaultApiBaseUrl,
+    );
+  });
+
   test('local login seeds demo snapshot and filters personal vs shared', () async {
     final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await app.bootstrap();

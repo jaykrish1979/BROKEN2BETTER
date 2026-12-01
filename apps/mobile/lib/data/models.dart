@@ -414,7 +414,12 @@ class AppNotice {
 }
 
 /// Default Nest API for a fresh install. Change in Settings if needed.
-const kDefaultApiBaseUrl = 'http://168.144.30.44:3000/v1';
+const kDefaultApiBaseUrl = 'https://jasp.roavan.in/v1';
+
+const _retiredApiBaseUrls = {
+  'http://10.0.2.2:3000/v1',
+  'http://168.144.30.44:3000/v1',
+};
 
 class AppSettings {
   const AppSettings({
@@ -434,10 +439,12 @@ class AppSettings {
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
+    var url = json['apiBaseUrl'] as String? ?? kDefaultApiBaseUrl;
+    if (_retiredApiBaseUrls.contains(url)) url = kDefaultApiBaseUrl;
     return AppSettings(
       theme: themeChoiceFrom(json['theme'] as String?),
       biometricEnabled: json['biometricEnabled'] as bool? ?? false,
-      apiBaseUrl: json['apiBaseUrl'] as String? ?? kDefaultApiBaseUrl,
+      apiBaseUrl: url,
     );
   }
 

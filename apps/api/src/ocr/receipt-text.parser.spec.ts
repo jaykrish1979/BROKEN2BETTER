@@ -39,4 +39,27 @@ describe('parseReceiptText (INR fixtures)', () => {
     expect(got.amountPaise).toBeNull();
     expect(got.date).toBeNull();
   });
+
+  it('parses a Google Pay screenshot', () => {
+    const got = parseReceiptText(
+      readFileSync(join(FIXTURE_DIR, 'gpay-upi.txt'), 'utf8'),
+    );
+    expect(got.source).toBe('upi');
+    expect(got.upiApp).toBe('gpay');
+    expect(got.merchant).toContain('Cafe Coffee Day');
+    expect(got.amountPaise).toBe(125000);
+    expect(got.paymentMethodName).toBe('Google Pay');
+    expect(got.suggestedCategoryName).toBe('Dining');
+    expect(got.lineItems).toEqual([]);
+  });
+
+  it('extracts restaurant line items', () => {
+    const got = parseReceiptText(
+      readFileSync(join(FIXTURE_DIR, 'restaurant-inr.txt'), 'utf8'),
+    );
+    expect(got.lineItems.map((i) => i.description)).toEqual(
+      expect.arrayContaining(['Butter Chicken', 'Garlic Naan', 'Mango Lassi']),
+    );
+    expect(got.suggestedCategoryName).toBe('Dining');
+  });
 });
