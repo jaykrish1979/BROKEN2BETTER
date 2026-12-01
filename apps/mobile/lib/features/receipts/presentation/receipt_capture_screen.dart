@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -10,7 +11,8 @@ import '../domain/ocr_engine.dart';
 import '../domain/parsed_receipt.dart';
 import 'receipt_prefill.dart';
 
-/// OCR-only demo. Not the full JASP expense UI.
+/// Camera / gallery OCR. When [returnPrefill] is true, "Use on expense"
+/// pops an [ExpensePrefill] for the Add Expense form.
 class ReceiptCaptureScreen extends StatefulWidget {
   const ReceiptCaptureScreen({
     super.key,
@@ -18,12 +20,14 @@ class ReceiptCaptureScreen extends StatefulWidget {
     required this.parser,
     required this.api,
     this.picker,
+    this.returnPrefill = false,
   });
 
   final OcrEngine ocrEngine;
   final ReceiptParser parser;
   final AttachmentsApi api;
   final ImagePicker? picker;
+  final bool returnPrefill;
 
   @override
   State<ReceiptCaptureScreen> createState() => _ReceiptCaptureScreenState();
@@ -40,6 +44,7 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
   String? _status;
   String? _attachmentId;
   Phase1User _user = phase1Jayan;
+  ExpensePrefill? _draft;
 
   @override
   void dispose() {
@@ -80,13 +85,28 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
   }
 
   void _apply(ParsedReceipt parsed) {
-    final draft = _prefill.fromParsed(parsed);
+    final draft = _prefill.fromParsed(parsed, attachmentId: _attachmentId);
+    _draft = draft;
     _amount.text = draft.amountInr ?? '';
     _merchant.text = draft.merchant ?? '';
     _date.text = draft.date == null
         ? ''
         : '${draft.date!.year.toString().padLeft(4, '0')}-${draft.date!.month.toString().padLeft(2, '0')}-${draft.date!.day.toString().padLeft(2, '0')}';
     _raw.text = draft.rawText ?? '';
+  }
+
+  ExpensePrefill _currentDraft() {
+    DateTime? date;
+    if (_date.text.trim().isNotEmpty) {
+      date = DateTime.tryParse(_date.text.trim());
+    }
+    return ExpensePrefill(
+      amountInr: _amount.text.trim().isEmpty ? null : _amount.text.trim(),
+      merchant: _merchant.text.trim().isEmpty ? null : _merchant.text.trim(),
+      date: date ?? _draft?.date,
+      attachmentId: _attachmentId,
+      rawText: _raw.text,
+    );
   }
 
   Future<void> _attachMetadata() async {
@@ -122,7 +142,7 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('JASP receipt OCR')),
+      appBar: AppBar(title: const Text('Scan receipt')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -136,8 +156,7 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'On-device ML Kit. INR parse. Camera or gallery. '
-            'This is not the full expense app.',
+            'On-device ML Kit. Prefills amount, merchant, and date on the expense form.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -165,21 +184,30 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen> {
             controller: _merchant,
             decoration: const InputDecoration(labelText: 'Merchant (prefill)'),
           ),
+          const SizedBox(height: 8),
           TextField(
             controller: _amount,
             decoration: const InputDecoration(labelText: 'Amount INR (prefill)'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
+          const SizedBox(height: 8),
           TextField(
             controller: _date,
             decoration: const InputDecoration(labelText: 'Date YYYY-MM-DD (prefill)'),
           ),
+          const SizedBox(height: 8),
           TextField(
             controller: _raw,
             decoration: const InputDecoration(labelText: 'Raw OCR text'),
             maxLines: 8,
           ),
           const SizedBox(height: 16),
+          if (widget.returnPrefill)
+            FilledButton(
+              onPressed: () => context.pop(_currentDraft()),
+              child: const Text('Use on expense'),
+            ),
+          const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _busy ? null : _attachMetadata,
             child: const Text('Post metadata + OCR (optional API)'),
@@ -220,7 +248,7 @@ class ReceiptCaptureHarness extends StatelessWidget {
   }
 }
 
-/// Production entry uses ML Kit. Close the recognizer from [main] if needed.
+/// Standalone OCR demo. The full app uses [JaspApp] instead.
 Widget buildOcrApp() {
   return ReceiptCaptureHarness(engine: MlKitOcrEngine());
 }

@@ -11,15 +11,18 @@ class AttachmentsApi {
     http.Client? client,
     this.baseUrl = 'http://10.0.2.2:3000/v1',
     this.user = phase1Jayan,
+    this.accessToken,
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
-  final String baseUrl;
+  String baseUrl;
   Phase1User user;
+  String? accessToken;
 
   Map<String, String> get _headers => {
         'X-User-Id': user.id,
         'Content-Type': 'application/json',
+        if (accessToken != null && accessToken!.isNotEmpty) 'Authorization': 'Bearer $accessToken',
       };
 
   /// Metadata-only: image can stay on-device until a later upload.
