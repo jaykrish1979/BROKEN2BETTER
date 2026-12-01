@@ -48,7 +48,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
           Text('API', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          const Text('Android emulator: http://10.0.2.2:3000/v1 · physical device: http://<lan-ip>:3000/v1'),
+          const Text(
+            'Default: http://168.144.30.44:3000/v1. Emulator localhost: http://10.0.2.2:3000/v1.',
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _base,

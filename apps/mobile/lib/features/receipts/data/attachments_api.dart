@@ -3,13 +3,14 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../../data/models.dart';
 import '../../../seed/phase1_users.dart';
 import '../domain/parsed_receipt.dart';
 
 class AttachmentsApi {
   AttachmentsApi({
     http.Client? client,
-    this.baseUrl = 'http://10.0.2.2:3000/v1',
+    this.baseUrl = kDefaultApiBaseUrl,
     this.user = phase1Jayan,
     this.accessToken,
   }) : _client = client ?? http.Client();

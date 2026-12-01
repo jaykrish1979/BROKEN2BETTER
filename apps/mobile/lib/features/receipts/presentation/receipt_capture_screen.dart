@@ -242,7 +242,7 @@ class ReceiptCaptureHarness extends StatelessWidget {
       home: ReceiptCaptureScreen(
         ocrEngine: engine,
         parser: ReceiptParser(),
-        api: AttachmentsApi(baseUrl: 'http://127.0.0.1:3000/v1'),
+        api: AttachmentsApi(),
       ),
     );
   }
