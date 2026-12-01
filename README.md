@@ -4,13 +4,26 @@ Android-first Flutter + NestJS + PostgreSQL expense app. Phase 1 users: **Jayan*
 
 This repository also still has unrelated billing CSVs / HTML at the root.
 
-This PR scaffolds the **receipt OCR slice only** — not the full JASP UI (dashboard, splits, budgets, auth).
-
 ```
-apps/mobile   Flutter: camera/gallery + on-device OCR + parse + prefill
+apps/mobile   Flutter Android app (Material 3, JWT client, OCR prefill)
 apps/api      NestJS: attachment metadata, optional file, OCR result ingest
 testdata/     Shared INR receipt fixtures
 ```
+
+## Run the Android app
+
+```bash
+cd apps/mobile
+flutter pub get
+flutter test
+flutter run    # Android device / Play emulator
+```
+
+If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
+
+Default API URL on the emulator is `http://10.0.2.2:3000/v1`. Login tries JWT (`POST /v1/auth/login`). Until that Nest slice exists, use `jayan@jasp.local` / `jasp123` (or `shinoj@jasp.local`) for on-device demo data.
+
+Full screen list and OCR notes: [apps/mobile/README.md](apps/mobile/README.md).
 
 ## Receipt OCR (chosen approach)
 
