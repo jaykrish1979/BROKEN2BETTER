@@ -1,12 +1,26 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AttachmentsModule } from './attachments/attachments.module';
-import { Attachment } from './attachments/attachment.entity';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { BudgetsModule } from './budgets/budgets.module';
+import { CategoriesModule } from './categories/categories.module';
+import { ALL_ENTITIES } from './database/entities';
+import { ExpensesModule } from './expenses/expenses.module';
+import { ExportsModule } from './exports/exports.module';
 import { HealthModule } from './health/health.module';
+import { InsightsModule } from './insights/insights.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OcrModule } from './ocr/ocr.module';
-import { ReceiptOcrResult } from './ocr/receipt-ocr-result.entity';
-import { User } from './users/user.entity';
+import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
+import { RecurringModule } from './recurring/recurring.module';
+import { SearchModule } from './search/search.module';
+import { SettlementsModule } from './settlements/settlements.module';
+import { TripsModule } from './trips/trips.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -20,14 +34,34 @@ import { User } from './users/user.entity';
         username: config.get('DATABASE_USER', 'jasp'),
         password: config.get('DATABASE_PASSWORD', 'jasp'),
         database: config.get('DATABASE_NAME', 'jasp'),
-        entities: [User, Attachment, ReceiptOcrResult],
+        entities: ALL_ENTITIES,
         synchronize: false,
         migrationsRun: false,
       }),
     }),
     HealthModule,
+    AuthModule,
+    UsersModule,
+    CategoriesModule,
+    PaymentMethodsModule,
+    TripsModule,
+    ExpensesModule,
+    SettlementsModule,
+    BudgetsModule,
+    RecurringModule,
+    NotificationsModule,
+    InsightsModule,
+    SearchModule,
+    ExportsModule,
     AttachmentsModule,
     OcrModule,
+    AuditModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
   ],
 })
 export class AppModule {}

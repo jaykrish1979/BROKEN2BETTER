@@ -1,0 +1,159 @@
+import {
+  ConflictException,
+  Injectable,
+  NotImplementedException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Repository } from 'typeorm';
+import { Profile } from '../users/profile.entity';
+import { User } from '../users/user.entity';
+import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { RefreshToken } from './refresh-token.entity';
+import { AuthUser } from './auth.types';
+
+const BCRYPT_ROUNDS = 10;
+
+export type TokenPair = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  tokenType: 'Bearer';
+  user: AuthUser;
+};
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Profile) private readonly profiles: Repository<Profile>,
+    @InjectRepository(RefreshToken) private readonly refreshTokens: Repository<RefreshToken>,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+  ) {}
+
+  async register(dto: RegisterDto): Promise<TokenPair> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.users.findOne({ where: { email } });
+    if (existing) throw new ConflictException('Email already registered');
+    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const user = await this.users.save(
+      this.users.create({
+        id: randomUUID(),
+        email,
+        displayName: dto.displayName.trim(),
+        passwordHash,
+        isActive: true,
+      }),
+    );
+    await this.profiles.save(
+      this.profiles.create({
+        userId: user.id,
+        locale: 'en-IN',
+        currency: 'INR',
+        theme: 'system',
+        timezone: 'Asia/Calcutta',
+      }),
+    );
+    return this.issueTokens(user);
+  }
+
+  async login(dto: LoginDto): Promise<TokenPair> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.users
+      .createQueryBuilder('u')
+      .addSelect('u.passwordHash')
+      .where('u.email = :email', { email })
+      .getOne();
+    if (!user?.passwordHash || !user.isActive) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const ok = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Invalid email or password');
+    return this.issueTokens(user);
+  }
+
+  async refresh(rawToken: string): Promise<TokenPair> {
+    const tokenHash = hashToken(rawToken);
+    const row = await this.refreshTokens.findOne({ where: { tokenHash } });
+    if (!row || row.revokedAt || row.expiresAt.getTime() < Date.now()) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const user = await this.users.findOne({ where: { id: row.userId } });
+    if (!user?.isActive) throw new UnauthorizedException('User is not active');
+    row.revokedAt = new Date();
+    await this.refreshTokens.save(row);
+    return this.issueTokens(user);
+  }
+
+  async logout(userId: string, rawToken?: string): Promise<{ ok: true }> {
+    if (rawToken) {
+      await this.refreshTokens.update(
+        { userId, tokenHash: hashToken(rawToken) },
+        { revokedAt: new Date() },
+      );
+    } else {
+      await this.refreshTokens
+        .createQueryBuilder()
+        .update()
+        .set({ revokedAt: () => 'now()' })
+        .where('user_id = :userId AND revoked_at IS NULL', { userId })
+        .execute();
+    }
+    return { ok: true };
+  }
+
+  googleSignIn(): never {
+    throw new NotImplementedException(
+      'Google Sign-In is stubbed in Phase 1. Wire idToken verification later; OTP is skipped.',
+    );
+  }
+
+  private async issueTokens(user: User): Promise<TokenPair> {
+    const accessTtl = this.config.get<string>('JWT_ACCESS_TTL') ?? '15m';
+    const refreshDays = Number(this.config.get('JWT_REFRESH_DAYS') ?? 7);
+    const expiresIn = ttlToSeconds(accessTtl);
+    const accessToken = await this.jwt.signAsync(
+      {
+        sub: user.id,
+        email: user.email,
+        displayName: user.displayName,
+      },
+      { expiresIn },
+    );
+    const refreshToken = randomBytes(48).toString('base64url');
+    await this.refreshTokens.save(
+      this.refreshTokens.create({
+        userId: user.id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
+      }),
+    );
+    return {
+      accessToken,
+      refreshToken,
+      expiresIn,
+      tokenType: 'Bearer',
+      user: { id: user.id, email: user.email, displayName: user.displayName },
+    };
+  }
+}
+
+export function hashToken(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex');
+}
+
+function ttlToSeconds(ttl: string): number {
+  const match = ttl.trim().match(/^(\d+)([smhd])$/i);
+  if (!match) return 900;
+  const n = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  if (unit === 's') return n;
+  if (unit === 'm') return n * 60;
+  if (unit === 'h') return n * 3600;
+  return n * 86400;
+}

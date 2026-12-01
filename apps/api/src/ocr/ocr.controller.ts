@@ -1,8 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../auth/current-user.decorator';
 import { CloudOcrStubDto, CreateOcrResultDto } from './dto/create-ocr-result.dto';
 import { OcrService } from './ocr.service';
 
+@ApiTags('ocr')
+@ApiBearerAuth()
 @Controller()
 export class OcrController {
   constructor(private readonly ocr: OcrService) {}

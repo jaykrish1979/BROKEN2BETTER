@@ -1,12 +1,12 @@
 # JASP (Joint And Shared Payments)
 
-Android-first Flutter + NestJS + PostgreSQL expense app. Phase 1 users: **Jayan** and **Shinoj**. Currency: **INR**. OTP is skipped.
+Android-first Flutter + **NestJS** + **PostgreSQL** expense app. Phase 1 users: **Jayan** and **Shinoj**. Currency: **INR**. OTP is skipped.
 
 This repository also still has unrelated billing CSVs / HTML at the root.
 
 ```
 apps/mobile   Flutter Android app (Material 3, JWT client, OCR prefill)
-apps/api      NestJS: attachment metadata, optional file, OCR result ingest
+apps/api      NestJS REST: auth, expenses, splits, settlements, budgets, recurring, insights, OCR
 testdata/     Shared INR receipt fixtures
 ```
 
@@ -21,7 +21,7 @@ flutter run    # Android device / Play emulator
 
 If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
 
-Default API URL on the emulator is `http://10.0.2.2:3000/v1`. Login tries JWT (`POST /v1/auth/login`). Until that Nest slice exists, use `jayan@jasp.local` / `jasp123` (or `shinoj@jasp.local`) for on-device demo data.
+Default API URL on the emulator is `http://10.0.2.2:3000/v1`. Login uses JWT (`POST /v1/auth/login`) with seed accounts `jayan@jasp.local` / `JaspPhase1!` (or `shinoj@jasp.local`). If the API is down, the app falls back to on-device demo data with `jayan@jasp.local` / `jasp123`.
 
 Full screen list and OCR notes: [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -39,7 +39,7 @@ The Flutter `OcrEngine` interface is the swap point. Default: `MlKitOcrEngine`. 
 
 Storage is **local disk** (`apps/api/uploads`). DigitalOcean Spaces is stubbed (`SpacesObjectStorage`); no Spaces credentials required.
 
-## Run the API
+## How to run the API
 
 ```bash
 docker compose up -d postgres
@@ -47,48 +47,72 @@ cd apps/api
 cp .env.example .env
 npm install
 npm test
+npm run migration:run
+npm run seed
 npm run start:dev
 ```
 
-Postgres first boot applies `apps/api/src/database/sql/001_attachments.sql` (users stub + attachments + OCR results). Schema notes: `apps/api/src/database/SCHEMA.md`.
-
-On an existing volume:
+Or the whole stack:
 
 ```bash
-cd apps/api && npm run migration:run
+docker compose up --build
 ```
 
-Smoke:
+- Health: http://localhost:3000/v1/health
+- OpenAPI UI: http://localhost:3000/v1/docs
+- OpenAPI JSON: http://localhost:3000/v1/docs-json
 
-```bash
-curl -s localhost:3000/v1/health
-# {"ok":true,"slice":"receipt-ocr"}
+Seed logins (password from `SEED_PASSWORD`, default **`JaspPhase1!`**):
 
-curl -s -X POST localhost:3000/v1/attachments \
-  -H 'Content-Type: application/json' \
-  -H 'X-User-Id: 11111111-1111-4111-8111-111111111111' \
-  -d '{"originalFilename":"receipt.jpg","mimeType":"image/jpeg","byteSize":2048}'
-```
-
-Phase 1 header identities (until JWT):
-
-| Person | `X-User-Id` |
+| Person | email |
 | --- | --- |
-| Jayan | `11111111-1111-4111-8111-111111111111` |
-| Shinoj | `22222222-2222-4222-8222-222222222222` |
+| Jayan | `jayan@jasp.local` |
+| Shinoj | `shinoj@jasp.local` |
+
+```bash
+curl -s -X POST localhost:3000/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"jayan@jasp.local","password":"JaspPhase1!"}'
+```
+
+Use `Authorization: Bearer <accessToken>` on later calls. The Flutter client also sends `X-User-Id` (Jayan / Shinoj UUIDs) so OCR attachment routes keep working.
+
+Google Sign-In is **stubbed** (`POST /v1/auth/google` → 501). OTP is not implemented.
+
+## API surface
+
+| Area | Routes |
+| --- | --- |
+| Auth | `POST /v1/auth/register` `login` `refresh` `logout` `google` · `GET /v1/auth/me` |
+| Users | `GET/PATCH /v1/users/me` · `GET /v1/users` |
+| Catalogs | `/v1/categories` · `/v1/payment-methods` |
+| Expenses | CRUD + search/filters on `GET /v1/expenses` |
+| Splits | `equal` `percentage` `custom` `shares` |
+| Trips | `/v1/trips` + members |
+| Settlements | `/v1/settlements` `summary` `suggested` |
+| Budgets | `/v1/budgets` + `/:id/status` (80%/100% flags) |
+| Recurring | `/v1/recurring` `/:id/generate` `run-due` |
+| Insights | `/v1/insights/dashboard?range=today\|month\|year` + by category/payment/necessity/merchants |
+| Search | `GET /v1/search?q=` |
+| Export | `GET /v1/exports/expenses.pdf` · `GET /v1/exports/trips/:id/pdf` |
+| OCR | `POST /v1/attachments` · `POST /v1/attachments/:id/ocr` · `POST /v1/ocr/cloud` (501) |
+| Notifications | `/v1/notifications` |
+
+Personal expenses are private to `owner_id`. Shared expenses are visible to `expense_participants`. Postgres RLS is in `apps/api/src/database/sql/003_rls.sql`.
+
+Schema notes: `apps/api/src/database/SCHEMA.md`.
 
 ## Run OCR on Android
 
-Needs the Flutter SDK (this slice does not vendor the SDK). From `apps/mobile`:
+Needs the Flutter SDK. From `apps/mobile`:
 
 ```bash
-flutter create --org com.jasp --project-name jasp_mobile --platforms android .
-# merge permissions from android_setup/AndroidManifest.permissions.xml
-# set minSdk to 24 in android/app/build.gradle(.kts)
 flutter pub get
 flutter test
 flutter run
 ```
+
+If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
 
 Permissions: `CAMERA`, `READ_MEDIA_IMAGES` (and `READ_EXTERNAL_STORAGE` maxSdk 32). Details: `apps/mobile/android_setup/README.md`.
 
