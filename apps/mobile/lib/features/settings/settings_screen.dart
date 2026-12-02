@@ -49,7 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('API', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           const Text(
-            'Default: http://168.144.30.44:3000/v1. Emulator localhost: http://10.0.2.2:3000/v1.',
+            'Default: https://jasp.roavan.in/v1. Local Nest: http://10.0.2.2:3000/v1 (emulator) or http://<lan-ip>:3000/v1.',
           ),
           const SizedBox(height: 8),
           TextField(

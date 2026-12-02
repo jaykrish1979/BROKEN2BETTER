@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/catalog_match.dart';
 import '../../data/controller.dart';
 import '../../data/models.dart';
 import '../../data/money.dart';
@@ -118,6 +119,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Future<void> _scan() async {
     final prefill = await context.push<ExpensePrefill>('/receipts/scan');
     if (prefill == null || !mounted) return;
+    final app = context.read<JaspController>();
     setState(() {
       if (prefill.amountInr != null) _amount.text = prefill.amountInr!;
       if (prefill.merchant != null) {
@@ -126,6 +128,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       }
       if (prefill.date != null) _spentAt = prefill.date!;
       _attachmentId = prefill.attachmentId;
+      if (prefill.notes != null && _notes.text.trim().isEmpty) {
+        _notes.text = prefill.notes!;
+      }
+      final category = matchCatalog(app.categories, categoryLookupNames(prefill.categoryName));
+      if (category != null) _categoryId = category.id;
+      final payment = matchCatalog(app.paymentMethods, paymentLookupNames(prefill.paymentMethodName));
+      if (payment != null) _paymentId = payment.id;
     });
   }
 

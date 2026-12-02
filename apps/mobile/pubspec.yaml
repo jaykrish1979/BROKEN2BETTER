@@ -1,7 +1,7 @@
 name: jasp_mobile
 description: JASP Android client — personal and shared expenses, OCR prefill, budgets, analytics.
 publish_to: "none"
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

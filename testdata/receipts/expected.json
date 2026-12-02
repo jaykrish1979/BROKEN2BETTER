@@ -13,5 +13,20 @@
     "merchantContains": "FRESH MART",
     "amountPaise": 40250,
     "date": "2026-03-12"
+  },
+  "gpay-upi.txt": {
+    "merchantContains": "Cafe Coffee Day",
+    "amountPaise": 125000,
+    "date": "2026-12-01"
+  },
+  "phonepe-upi.txt": {
+    "merchantContains": "Swiggy",
+    "amountPaise": 84900,
+    "date": "2026-12-01"
+  },
+  "paytm-upi.txt": {
+    "merchantContains": "Indian Oil",
+    "amountPaise": 32000,
+    "date": "2026-12-01"
   }
 }

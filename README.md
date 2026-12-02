@@ -22,7 +22,7 @@ flutter run    # Android device / Play emulator
 
 If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
 
-Default API URL on the emulator is `http://10.0.2.2:3000/v1`. Login uses JWT (`POST /v1/auth/login`) with seed accounts `jayan@jasp.local` / `JaspPhase1!` (or `shinoj@jasp.local`). If the API is down, the app falls back to on-device demo data with `jayan@jasp.local` / `jasp123`.
+Default API URL is `https://jasp.roavan.in/v1` (change in Settings). Login uses JWT (`POST /v1/auth/login`) with seed accounts `jayan@jasp.local` / `JaspPhase1!` (or `shinoj@jasp.local`). If the API is down, the app falls back to on-device demo data with `jayan@jasp.local` / `jasp123`.
 
 Full screen list and OCR notes: [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -140,8 +140,8 @@ Permissions: `CAMERA`, `READ_MEDIA_IMAGES` (and `READ_EXTERNAL_STORAGE` maxSdk 3
 How to test:
 
 1. Physical Android device or emulator **with Google Play** (ML Kit unbundled model).
-2. Open the demo screen → Camera or Gallery → confirm merchant / amount / date prefills.
-3. Optional: with API running, emulator uses `http://10.0.2.2:3000/v1` (`AttachmentsApi.baseUrl`). Post metadata + OCR.
+2. Open the demo screen → Camera or Gallery → confirm merchant / amount / date / category / payment prefills. UPI screenshots (GPay, PhonePe, Paytm) work the same way.
+3. Optional: with the deployed API, default is `https://jasp.roavan.in/v1`. Local Nest on an emulator is `http://10.0.2.2:3000/v1`. Post metadata + OCR.
 4. Parser-only (no device): `flutter test` uses `testdata/receipts`.
 
 ## Swap to cloud OCR later

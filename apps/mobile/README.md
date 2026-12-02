@@ -33,7 +33,7 @@ bash tool/bootstrap_android.sh
 flutter run
 ```
 
-Emulator → Nest on the host: Settings → API URL `http://10.0.2.2:3000/v1` (this is the default). Physical device: `http://<lan-ip>:3000/v1`.
+Default API: `https://jasp.roavan.in/v1` (overridable in Settings). Local Nest: emulator `http://10.0.2.2:3000/v1`, physical device `http://<lan-ip>:3000/v1`.
 
 Login tries `POST /v1/auth/login` (JWT + refresh). If that route is not up yet, seeded emails + `jasp123` open **local demo mode**. `Authorization: Bearer` and `X-User-Id` are both sent so the OCR attachment routes from PR #1 keep working.
 
@@ -41,4 +41,8 @@ Biometric unlock is a Settings flag. When the device has no hardware, unlock is 
 
 ## OCR prefill
 
-Add expense → **OCR** (or Home → Scan receipt) → camera / gallery → ML Kit → amount, merchant, date prefills. Optional `POST /v1/attachments` + `/ocr`. Swap later: `CloudOcrEngine` → `POST /v1/ocr/cloud`.
+Add expense → **OCR** (or Home → Scan receipt) → camera / gallery → ML Kit.
+
+Supports printed INR receipts and **UPI screenshots** (Google Pay, PhonePe, Paytm). Prefills amount, merchant, date, a **category suggestion**, and **payment method from the UPI app** (falls back to UPI if the catalog only has that row). Line items go into notes when they can be read. Personal vs Roavan (shared) is never inferred from OCR.
+
+Optional `POST /v1/attachments` + `/ocr`. Swap later: `CloudOcrEngine` → `POST /v1/ocr/cloud`.
