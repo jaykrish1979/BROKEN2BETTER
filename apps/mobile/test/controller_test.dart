@@ -38,6 +38,14 @@ void main() {
     final shared = app.visibleExpenses(const ExpenseFilters(sharedOnly: true));
     expect(shared.every((e) => e.kind == ExpenseKind.shared), isTrue);
     expect(shared, isNotEmpty);
+
+    expect(app.roavanExpenses.every((e) => e.kind == ExpenseKind.shared), isTrue);
+    expect(app.roavanExpenses, isNotEmpty);
+    expect(app.roavanExpenses.any((e) => e.kind == ExpenseKind.personal), isFalse);
+    expect(app.visibleExpenses().any((e) => e.kind == ExpenseKind.personal), isTrue);
+    expect(app.visibleExpenses().any((e) => e.kind == ExpenseKind.shared), isTrue);
+    expect(app.roavanPaidTotals()[jayan.id], greaterThan(0));
+    expect(app.roavanPaidTotals()[shinoj.id], greaterThan(0));
   });
 
   test('search and necessity filters', () async {

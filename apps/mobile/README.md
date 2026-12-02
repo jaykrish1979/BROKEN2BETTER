@@ -6,7 +6,7 @@ Personal expenses stay owner-private. Shared expenses, splits, and settlements a
 
 ## Screens
 
-Splash, Login, Register, Forgot Password, Home (this month, personal vs Roavan, category mix, who-owes-whom, tap to add), Expense list (search, date range, category, payment method, personal vs Roavan), Add expense (OCR prefill + mileage), Expense details, Roavan tab, Settlements, Trips, Budgets (personal private / Roavan shared, 80%/100%), Analytics (category, month, payment method), Monthly closeable reports, Receipts inbox, Recurring, Notifications, Profile, Settings.
+Splash, Login, Register, Forgot Password, Home (this month, personal vs Roavan, category mix, who-owes-whom, tap to add), Expense list (search, date range, category, payment method, personal vs Roavan — Roavan lines stay here too), Add expense (OCR prefill + mileage), Expense details, Roavan tab (shared summary: who paid, who owes), Settlements, Budgets (personal private / Roavan shared, 80%/100%), Analytics (category, month, payment method), Monthly closeable reports, Receipts inbox, Recurring, Notifications, Profile, Settings.
 
 Dark / light / system. Split methods: equal, exact amounts, percentage, shares. Necessity: necessary / optional / luxury. Categories and payment methods are seeded and customizable.
 

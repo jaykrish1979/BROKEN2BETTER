@@ -24,9 +24,8 @@ import '../features/receipts/data/mlkit_ocr_engine.dart';
 import '../features/receipts/data/receipt_parser.dart';
 import '../features/receipts/presentation/receipt_capture_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/roavan/roavan_screen.dart';
 import '../features/settlements/settlements_screen.dart';
-import '../features/trips/trip_details_screen.dart';
-import '../features/trips/trips_screen.dart';
 
 GoRouter createRouter(JaspController controller) {
   return GoRouter(
@@ -65,11 +64,8 @@ GoRouter createRouter(JaspController controller) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/home/shared',
-              builder: (context, state) => const ExpenseListScreen(sharedOnly: true),
+              builder: (context, state) => const RoavanScreen(),
             ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/home/trips', builder: (context, state) => const TripsScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/home/more', builder: (context, state) => const MoreScreen()),
@@ -83,7 +79,6 @@ GoRouter createRouter(JaspController controller) {
           return AddExpenseScreen(
             expenseId: extra['expenseId'] as String?,
             initialKind: extra['kind'] == 'shared' ? ExpenseKind.shared : null,
-            initialTripId: extra['tripId'] as String?,
             openScanner: extra['scan'] == true,
             isMileage: extra['mileage'] == true,
             receiptId: extra['receiptId'] as String?,
@@ -95,10 +90,6 @@ GoRouter createRouter(JaspController controller) {
       GoRoute(
         path: '/expenses/:id',
         builder: (context, state) => ExpenseDetailsScreen(expenseId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/trips/:id',
-        builder: (context, state) => TripDetailsScreen(tripId: state.pathParameters['id']!),
       ),
       GoRoute(path: '/settlements', builder: (context, state) => const SettlementsScreen()),
       GoRoute(path: '/budgets', builder: (context, state) => const BudgetsScreen()),

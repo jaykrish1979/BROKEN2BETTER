@@ -39,17 +39,6 @@ Snapshot demoSnapshot({required DateTime now}) {
     ],
   );
 
-  final trip = Trip(
-    id: 'trip-munnar',
-    name: 'Munnar weekend',
-    place: 'Munnar',
-    startsOn: monthStart.add(const Duration(days: 2)),
-    endsOn: monthStart.add(const Duration(days: 4)),
-    memberIds: [jayan.id, shinoj.id],
-    ownerId: jayan.id,
-    notes: 'Hotel + fuel + dinner.',
-  );
-
   final expenses = <Expense>[
     Expense(
       id: 'exp-grocery',
@@ -79,7 +68,6 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 3, hours: 21)),
       ownerId: jayan.id,
       paidByUserId: jayan.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.equal,
       participants: sharedDinner,
       createdAt: now,
@@ -96,7 +84,6 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 2, hours: 9)),
       ownerId: shinoj.id,
       paidByUserId: shinoj.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.shares,
       participants: fuel,
       createdAt: now,
@@ -113,7 +100,6 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 2)),
       ownerId: jayan.id,
       paidByUserId: jayan.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.equal,
       participants: split.allocate(
         amountPaise: 640000,
@@ -172,7 +158,7 @@ Snapshot demoSnapshot({required DateTime now}) {
     categories: seededCategories,
     paymentMethods: seededPaymentMethods,
     expenses: expenses,
-    trips: [trip],
+    trips: const [],
     settlements: [
       Settlement(
         id: 'set-1',
@@ -181,7 +167,6 @@ Snapshot demoSnapshot({required DateTime now}) {
         amountPaise: 20000,
         settledAt: monthStart.add(const Duration(days: 5)),
         note: 'UPI partial settle after dinner',
-        tripId: trip.id,
       ),
     ],
     budgets: [

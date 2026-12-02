@@ -15,7 +15,6 @@ class AddExpenseScreen extends StatefulWidget {
     super.key,
     this.expenseId,
     this.initialKind,
-    this.initialTripId,
     this.openScanner = false,
     this.isMileage = false,
     this.receiptId,
@@ -25,7 +24,6 @@ class AddExpenseScreen extends StatefulWidget {
 
   final String? expenseId;
   final ExpenseKind? initialKind;
-  final String? initialTripId;
   final bool openScanner;
   final bool isMileage;
   final String? receiptId;
@@ -84,7 +82,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _categoryId ??= app.categories.first.id;
     _paymentId = app.paymentMethods.first.id;
     _paidBy = app.me?.id;
-    _tripId = widget.initialTripId;
     for (final u in app.users) {
       _selected[u.id] = u.id == app.me?.id || u.id != app.me?.id;
       _exact[u.id] = TextEditingController();
@@ -396,15 +393,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 },
                 child: const Text('Add custom payment method'),
               ),
-            ),
-            DropdownButtonFormField<String?>(
-              value: _tripId,
-              decoration: const InputDecoration(labelText: 'Trip (optional)'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('None')),
-                for (final t in app.trips) DropdownMenuItem(value: t.id, child: Text(t.name)),
-              ],
-              onChanged: (v) => setState(() => _tripId = v),
             ),
             const SizedBox(height: 12),
             TextFormField(

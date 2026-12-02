@@ -315,6 +315,27 @@ class JaspController extends ChangeNotifier {
     return splitEngine.nets(me: uid, expenses: visibleExpenses(), settlements: settlements);
   }
 
+  List<Expense> get roavanExpenses =>
+      visibleExpenses(const ExpenseFilters(kind: ExpenseKind.shared, sharedOnly: true));
+
+  Map<String, int> roavanPaidTotals() {
+    final map = <String, int>{};
+    for (final e in roavanExpenses) {
+      map[e.paidByUserId] = (map[e.paidByUserId] ?? 0) + e.amountPaise;
+    }
+    return map;
+  }
+
+  Map<String, int> roavanShareTotals() {
+    final map = <String, int>{};
+    for (final e in roavanExpenses) {
+      for (final p in e.participants) {
+        map[p.userId] = (map[p.userId] ?? 0) + p.sharePaise;
+      }
+    }
+    return map;
+  }
+
   Future<Expense> saveExpense(Expense draft, {bool isNew = true}) async {
     final allocated = draft.kind == ExpenseKind.shared
         ? splitEngine.allocate(

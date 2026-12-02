@@ -46,11 +46,10 @@ void main() {
 
     await tester.tap(nav('Roavan'));
     await tester.pumpAndSettle();
-    expect(find.text('Roavan'), findsWidgets);
-
-    await tester.tap(nav('Trips'));
-    await tester.pumpAndSettle();
-    expect(find.text('Munnar weekend'), findsOneWidget);
+    expect(find.text('How much each paid'), findsOneWidget);
+    expect(find.text('Who owes whom'), findsOneWidget);
+    expect(find.text('Add Roavan'), findsOneWidget);
+    expect(nav('Trips'), findsNothing);
 
     await tester.tap(nav('More'));
     await tester.pumpAndSettle();
