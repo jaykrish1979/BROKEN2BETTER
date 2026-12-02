@@ -6,7 +6,8 @@ This repository also still has unrelated billing CSVs / HTML at the root.
 
 ```
 apps/mobile   Flutter Android app (Material 3, JWT client, OCR prefill)
-apps/api      NestJS REST: auth, expenses, splits, settlements, budgets, recurring, insights, OCR
+apps/api      NestJS REST: auth, expenses, splits, settlements, budgets, recurring, insights, OCR, super-admin
+apps/web      Super-admin PWA (Material 3, installable). Roavan shared group only
 testdata/     Shared INR receipt fixtures
 ```
 
@@ -38,6 +39,25 @@ Why:
 The Flutter `OcrEngine` interface is the swap point. Default: `MlKitOcrEngine`. Later: `CloudOcrEngine` → `POST /v1/ocr/cloud` (currently **501**). Nest can also re-parse `rawText` with the same INR heuristics (`reparse: true`).
 
 Storage is **local disk** (`apps/api/uploads`). DigitalOcean Spaces is stubbed (`SpacesObjectStorage`); no Spaces credentials required.
+
+## Super-admin PWA
+
+Installable console for **Jayan** and **Shinoj** (equal partner super-admins). It manages users, catalogs, budgets, settlements, settings, and **Roavan** (shared) expenses.
+
+Personal expenses stay private to each owner. The admin UI never lists personal lines. Roavan expenses show totals, each person’s share, who paid, and who owes whom.
+
+```bash
+docker compose up -d postgres
+cd apps/api && cp .env.example .env && npm install && npm run migration:run && npm run seed && npm run start:dev
+# other terminal
+cd apps/web && npm install && npm test && npm run dev
+```
+
+Open http://127.0.0.1:5173 and sign in as `jayan@jasp.local` or `shinoj@jasp.local` / `JaspPhase1!`. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
+
+Whole stack including the PWA on port 4173: `docker compose up --build`.
+
+Details: [apps/web/README.md](apps/web/README.md).
 
 ## How to run the API
 
@@ -85,6 +105,7 @@ Google Sign-In is **stubbed** (`POST /v1/auth/google` → 501). OTP is not imple
 | --- | --- |
 | Auth | `POST /v1/auth/register` `login` `refresh` `logout` `google` · `GET /v1/auth/me` |
 | Users | `GET/PATCH /v1/users/me` · `GET /v1/users` |
+| Super-admin | `/v1/admin/*` (Jayan only). Expenses are **Roavan/shared only** — no personal lines |
 | Catalogs | `/v1/categories` · `/v1/payment-methods` |
 | Expenses | CRUD + search/filters on `GET /v1/expenses` |
 | Splits | `equal` `percentage` `custom` `shares` |

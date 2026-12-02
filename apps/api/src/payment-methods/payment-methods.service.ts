@@ -35,4 +35,48 @@ export class PaymentMethodsService {
     await this.methods.remove(row);
     return { ok: true };
   }
+
+  listAll() {
+    return this.methods.find({ order: { isSystem: 'DESC', name: 'ASC' } });
+  }
+
+  async adminCreate(dto: {
+    name: string;
+    kind: PaymentKind;
+    isSystem?: boolean;
+    ownerId?: string | null;
+  }) {
+    const trimmed = dto.name.trim();
+    const ownerId = dto.isSystem ? null : (dto.ownerId ?? null);
+    const clash = await this.methods.findOne({
+      where: ownerId ? { ownerId, name: trimmed } : { isSystem: true, name: trimmed },
+    });
+    if (clash) throw new ConflictException('Payment method already exists');
+    return this.methods.save(
+      this.methods.create({
+        ownerId,
+        name: trimmed,
+        kind: dto.kind,
+        isSystem: Boolean(dto.isSystem),
+      }),
+    );
+  }
+
+  async adminUpdate(id: string, dto: { name?: string; kind?: PaymentKind }) {
+    const row = await this.methods.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Payment method not found');
+    if (dto.name) row.name = dto.name.trim();
+    if (dto.kind) row.kind = dto.kind;
+    return this.methods.save(row);
+  }
+
+  async adminRemove(id: string) {
+    const row = await this.methods.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Payment method not found');
+    if (row.isSystem) {
+      throw new ForbiddenException('Cannot delete a system payment method');
+    }
+    await this.methods.remove(row);
+    return { ok: true };
+  }
 }

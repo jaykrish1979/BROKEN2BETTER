@@ -29,6 +29,13 @@ export const SYSTEM_CATEGORIES = {
   other: '33333333-3333-4333-8333-333333333330',
 } as const;
 
+/** Default shared household / Roavan group (trip id). */
+export const ROAVAN_GROUP = {
+  id: '55555555-5555-4555-8555-555555555550',
+  name: 'Roavan',
+  place: 'Shared',
+} as const;
+
 export const SYSTEM_PAYMENT_METHODS = {
   upi: '44444444-4444-4444-8444-444444444441',
   cash: '44444444-4444-4444-8444-444444444442',

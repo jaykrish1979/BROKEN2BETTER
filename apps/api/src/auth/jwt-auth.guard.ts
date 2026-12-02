@@ -10,6 +10,7 @@ import { IS_PUBLIC_KEY } from '../common/public.decorator';
 import { PHASE1_USERS, PHASE1_USER_IDS } from '../users/phase1-users';
 import { JwtAccessPayload } from './auth.types';
 import { USER_ID_HEADER } from './current-user.decorator';
+import { isSuperAdminUser } from './super-admin';
 
 /**
  * Bearer JWT is the Phase 1 contract. X-User-Id remains as a legacy fallback so
@@ -38,11 +39,12 @@ export class JwtAuthGuard implements CanActivate {
     if (token?.startsWith('Bearer ')) {
       try {
         const payload = this.jwt.verify<JwtAccessPayload>(token.slice(7).trim());
-        request.user = {
+        const user = {
           id: payload.sub,
           email: payload.email,
           displayName: payload.displayName,
         };
+        request.user = { ...user, isSuperAdmin: isSuperAdminUser(user) };
         return true;
       } catch {
         throw new UnauthorizedException('Invalid or expired access token');
@@ -58,6 +60,7 @@ export class JwtAuthGuard implements CanActivate {
         id: seed.id,
         email: seed.email,
         displayName: seed.displayName,
+        isSuperAdmin: isSuperAdminUser(seed),
       };
       return true;
     }

@@ -15,6 +15,7 @@ import { User } from '../users/user.entity';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { RefreshToken } from './refresh-token.entity';
 import { AuthUser } from './auth.types';
+import { isSuperAdminUser } from './super-admin';
 
 const BCRYPT_ROUNDS = 10;
 
@@ -117,11 +118,13 @@ export class AuthService {
     const accessTtl = this.config.get<string>('JWT_ACCESS_TTL') ?? '15m';
     const refreshDays = Number(this.config.get('JWT_REFRESH_DAYS') ?? 7);
     const expiresIn = ttlToSeconds(accessTtl);
+    const authUser = this.toAuthUser(user);
     const accessToken = await this.jwt.signAsync(
       {
-        sub: user.id,
-        email: user.email,
-        displayName: user.displayName,
+        sub: authUser.id,
+        email: authUser.email,
+        displayName: authUser.displayName,
+        isSuperAdmin: authUser.isSuperAdmin,
       },
       { expiresIn },
     );
@@ -138,7 +141,16 @@ export class AuthService {
       refreshToken,
       expiresIn,
       tokenType: 'Bearer',
-      user: { id: user.id, email: user.email, displayName: user.displayName },
+      user: authUser,
+    };
+  }
+
+  toAuthUser(user: Pick<User, 'id' | 'email' | 'displayName'>): AuthUser {
+    return {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      isSuperAdmin: isSuperAdminUser(user),
     };
   }
 }
