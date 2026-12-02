@@ -19,6 +19,13 @@ import { Notification } from '../notifications/notification.entity';
 
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'JaspPhase1!';
 
+function skipDemoSeed(): boolean {
+  const flag = (process.env.SKIP_DEMO_SEED ?? '').trim().toLowerCase();
+  if (['1', 'true', 'yes'].includes(flag)) return true;
+  if (['0', 'false', 'no'].includes(flag)) return false;
+  return process.env.NODE_ENV === 'production';
+}
+
 const IDS = {
   roavan: ROAVAN_GROUP.id,
   tripGoa: '55555555-5555-4555-8555-555555555551',
@@ -88,6 +95,15 @@ async function run() {
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
   await upsertUser(PHASE1_USERS.jayan.email, PHASE1_USERS.jayan.id, PHASE1_USERS.jayan.displayName, passwordHash);
   await upsertUser(PHASE1_USERS.shinoj.email, PHASE1_USERS.shinoj.id, PHASE1_USERS.shinoj.displayName, passwordHash);
+
+  if (skipDemoSeed()) {
+    // eslint-disable-next-line no-console
+    console.log(
+      'JASP seed: users upserted; skipping demo expenses/budgets/recurring (NODE_ENV=production or SKIP_DEMO_SEED).',
+    );
+    await dataSource.destroy();
+    return;
+  }
 
   const trips = dataSource.getRepository(Trip);
   const members = dataSource.getRepository(TripMember);
