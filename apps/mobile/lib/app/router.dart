@@ -109,6 +109,7 @@ GoRouter createRouter(JaspController controller) {
             parser: ReceiptParser(),
             api: app.attachments,
             returnPrefill: true,
+            autoLaunchCamera: true,
           );
         },
       ),

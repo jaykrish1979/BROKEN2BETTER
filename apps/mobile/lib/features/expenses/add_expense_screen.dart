@@ -168,6 +168,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         if (_title.text.isEmpty) _title.text = prefill.merchant!;
       }
       if (prefill.date != null) _spentAt = prefill.date!;
+      if (prefill.notes != null && prefill.notes!.trim().isNotEmpty) {
+        _notes.text = prefill.notes!;
+      }
+      final cat = matchCatalog(app.categories, categoryLookupNames(prefill.categoryName));
+      if (cat != null) _categoryId = cat.id;
+      final pay = matchCatalog(app.paymentMethods, paymentLookupNames(prefill.paymentMethodName));
+      if (pay != null) _paymentId = pay.id;
       _attachmentId = prefill.attachmentId;
       if (prefill.notes != null && _notes.text.trim().isEmpty) {
         _notes.text = prefill.notes!;

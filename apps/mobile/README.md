@@ -41,8 +41,4 @@ Biometric unlock is a Settings flag. When the device has no hardware, unlock is 
 
 ## OCR prefill
 
-Add expense → **OCR** (or Home → Scan receipt) → camera / gallery → ML Kit.
-
-Supports printed INR receipts and **UPI screenshots** (Google Pay, PhonePe, Paytm). Prefills amount, merchant, date, a **category suggestion**, and **payment method from the UPI app** (falls back to UPI if the catalog only has that row). Line items go into notes when they can be read. Personal vs Roavan (shared) is never inferred from OCR.
-
-Optional `POST /v1/attachments` + `/ocr`. Swap later: `CloudOcrEngine` → `POST /v1/ocr/cloud`.
+Add expense → **OCR** (or Home → Scan receipt) opens a camera with tap-to-focus, torch, crop, and retake. Gallery and Play services auto-crop (perspective) are available. On-device ML Kit reads the photo; a contrast pass runs if the first read is thin. Heuristics fill amount, merchant, date, payment, and line items **only when those values appear on the bill or UPI screenshot** — totals are never invented. Review raw text + mapped fields, edit, then save. Optional `POST /v1/attachments` + `/ocr`. Swap later: `CloudOcrEngine` → `POST /v1/ocr/cloud`.
