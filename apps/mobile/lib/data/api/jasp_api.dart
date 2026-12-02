@@ -85,16 +85,18 @@ class JaspApi {
 
   Future<List<Expense>> expenses({ExpenseFilters? filters}) async {
     final f = filters ?? const ExpenseFilters();
-    final kind = f.sharedOnly ? 'shared' : f.kind?.name;
+    final visibility = f.sharedOnly ? 'shared' : f.kind?.name;
     final body = await client.get('/expenses', query: {
       'q': f.query,
-      'kind': kind,
+      'visibility': visibility,
+      'kind': visibility,
       'necessity': f.necessity?.name,
       'categoryId': f.categoryId,
       'paymentMethodId': f.paymentMethodId,
-      'from': f.from?.toUtc().toIso8601String(),
-      'to': f.to?.toUtc().toIso8601String(),
+      'from': f.from?.toUtc().toIso8601String().substring(0, 10),
+      'to': f.to?.toUtc().toIso8601String().substring(0, 10),
       'tripId': f.tripId,
+      'limit': '100',
     });
     return _asList(body).map(Expense.fromJson).toList();
   }
@@ -169,6 +171,57 @@ class JaspApi {
 
   Future<void> markNoticeRead(String id) async {
     await client.patch('/notifications/$id/read');
+  }
+
+  Future<List<RecurringTemplate>> recurring() async {
+    final body = await client.get('/recurring');
+    return _asList(body).map(RecurringTemplate.fromJson).toList();
+  }
+
+  Future<RecurringTemplate> createRecurring(RecurringTemplate item) async {
+    final body = await client.post('/recurring', body: item.toJson()) as Map<String, dynamic>;
+    return RecurringTemplate.fromJson(body);
+  }
+
+  Future<Expense> generateRecurring(String id) async {
+    final body = await client.post('/recurring/$id/generate') as Map<String, dynamic>;
+    final expense = body['expense'] as Map<String, dynamic>? ?? body;
+    return Expense.fromJson(expense);
+  }
+
+  Future<List<ReceiptInboxItem>> attachments({bool unattached = false}) async {
+    final body = await client.get('/attachments', query: {
+      if (unattached) 'unattached': 'true',
+    });
+    return _asList(body).map(ReceiptInboxItem.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> monthlyReport({required int year, required int month}) async {
+    return await client.get('/reports/monthly', query: {
+      'year': '$year',
+      'month': '$month',
+    }) as Map<String, dynamic>;
+  }
+
+  Future<MonthlyReport> closeMonth({
+    required int year,
+    required int month,
+    required ExpenseKind kind,
+  }) async {
+    final body = await client.post('/reports/monthly/close', body: {
+      'year': year,
+      'month': month,
+      'visibility': kind.name,
+    }) as Map<String, dynamic>;
+    return MonthlyReport.fromJson(body);
+  }
+
+  Future<List<Settlement>> settleUp() async {
+    final body = await client.post('/settlements/settle-up');
+    if (body is Map<String, dynamic>) {
+      return _asList(body['items']).map(Settlement.fromJson).toList();
+    }
+    return _asList(body).map(Settlement.fromJson).toList();
   }
 
   Session _sessionFrom(Map<String, dynamic> body) {

@@ -22,7 +22,6 @@ class ExpenseDetailsScreen extends StatelessWidget {
         body: const EmptyState(icon: Icons.error_outline, title: 'Expense not found'),
       );
     }
-    final trip = e.tripId == null ? null : app.tripById(e.tripId!);
     return Scaffold(
       appBar: AppBar(
         title: Text(e.title),
@@ -78,15 +77,16 @@ class ExpenseDetailsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (e.distanceKm != null)
+            ListTile(
+              title: const Text('Mileage'),
+              subtitle: Text(
+                '${e.distanceKm} km × ₹${((e.ratePaisePerKm ?? 0) / 100).toStringAsFixed(2)}',
+              ),
+            ),
           ListTile(title: const Text('Merchant'), subtitle: Text(e.merchant ?? '—')),
           ListTile(title: const Text('Date'), subtitle: Text(ymd(e.spentAt))),
           ListTile(title: const Text('Paid by'), subtitle: Text(app.userById(e.paidByUserId).displayName)),
-          if (trip != null)
-            ListTile(
-              title: const Text('Trip'),
-              subtitle: Text(trip.name),
-              onTap: () => context.push('/trips/${trip.id}'),
-            ),
           if (e.notes != null && e.notes!.isNotEmpty) ListTile(title: const Text('Notes'), subtitle: Text(e.notes!)),
           if (e.kind == ExpenseKind.shared) ...[
             ListTile(title: Text('Split · ${splitLabel(e.splitMethod)}')),

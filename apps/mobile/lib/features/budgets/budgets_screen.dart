@@ -13,7 +13,11 @@ class BudgetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<JaspController>();
     final now = DateTime.now();
-    final mine = app.budgets.where((b) => b.ownerId == app.me?.id && b.month == now.month && b.year == now.year).toList();
+    final mine = app.budgets.where((b) {
+      if (b.month != now.month || b.year != now.year) return false;
+      if (b.kind == ExpenseKind.shared) return true;
+      return b.ownerId == app.me?.id;
+    }).toList();
     return Scaffold(
       appBar: AppBar(title: Text('Budgets · ${now.month}/${now.year}')),
       floatingActionButton: FloatingActionButton(
@@ -39,6 +43,7 @@ class BudgetsScreen extends StatelessWidget {
     final app = context.read<JaspController>();
     final now = DateTime.now();
     String? categoryId = existing?.categoryId;
+    var kind = existing?.kind ?? ExpenseKind.personal;
     final amount = TextEditingController(
       text: existing == null ? '' : (existing.limitPaise / 100).toStringAsFixed(0),
     );
@@ -53,6 +58,15 @@ class BudgetsScreen extends StatelessWidget {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  SegmentedButton<ExpenseKind>(
+                    segments: const [
+                      ButtonSegment(value: ExpenseKind.personal, label: Text('Personal')),
+                      ButtonSegment(value: ExpenseKind.shared, label: Text('Roavan')),
+                    ],
+                    selected: {kind},
+                    onSelectionChanged: (set) => setLocal(() => kind = set.first),
+                  ),
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String?>(
                     value: categoryId,
                     decoration: const InputDecoration(labelText: 'Scope'),
@@ -87,6 +101,7 @@ class BudgetsScreen extends StatelessWidget {
         year: now.year,
         limitPaise: parseRupeesToPaise(amount.text),
         ownerId: app.me!.id,
+        kind: kind,
       ),
     );
   }
@@ -101,7 +116,8 @@ class _BudgetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<JaspController>();
-    final name = budget.isOverall ? 'Overall' : app.categoryById(budget.categoryId!).name;
+    final name =
+        '${budget.kind == ExpenseKind.shared ? 'Roavan' : 'Personal'} · ${budget.isOverall ? 'Overall' : app.categoryById(budget.categoryId!).name}';
     final status = flag.hit100
         ? '100%'
         : flag.hit80

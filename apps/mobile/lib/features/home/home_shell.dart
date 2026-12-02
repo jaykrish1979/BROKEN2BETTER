@@ -27,12 +27,7 @@ class HomeShell extends StatelessWidget {
           const NavigationDestination(
             icon: Icon(Icons.groups_outlined),
             selectedIcon: Icon(Icons.groups),
-            label: 'Shared',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.luggage_outlined),
-            selectedIcon: Icon(Icons.luggage),
-            label: 'Trips',
+            label: 'Roavan',
           ),
           NavigationDestination(
             icon: Badge(

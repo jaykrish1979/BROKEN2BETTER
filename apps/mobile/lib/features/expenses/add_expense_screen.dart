@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/catalog_match.dart';
 import '../../data/controller.dart';
+import '../../data/defaults.dart';
 import '../../data/models.dart';
 import '../../data/money.dart';
 import '../../features/receipts/presentation/receipt_prefill.dart';
@@ -14,14 +15,20 @@ class AddExpenseScreen extends StatefulWidget {
     super.key,
     this.expenseId,
     this.initialKind,
-    this.initialTripId,
     this.openScanner = false,
+    this.isMileage = false,
+    this.receiptId,
+    this.initialMerchant,
+    this.initialAmountPaise,
   });
 
   final String? expenseId;
   final ExpenseKind? initialKind;
-  final String? initialTripId;
   final bool openScanner;
+  final bool isMileage;
+  final String? receiptId;
+  final String? initialMerchant;
+  final int? initialAmountPaise;
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -47,6 +54,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final Map<String, TextEditingController> _shares = {};
   String? _attachmentId;
   bool _didOpenScanner = false;
+  bool _mileage = false;
+  final _km = TextEditingController();
+  final _rate = TextEditingController(text: kDefaultMileageRateInr.toStringAsFixed(0));
 
   @override
   void initState() {
@@ -54,10 +64,24 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final app = context.read<JaspController>();
     _spentAt = DateTime.now();
     _kind = widget.initialKind ?? ExpenseKind.personal;
-    _categoryId = app.categories.first.id;
+    _mileage = widget.isMileage;
+    if (_mileage) {
+      _title.text = 'Mileage';
+      _categoryId = app.categories.any((c) => c.id == 'cat-mileage')
+          ? 'cat-mileage'
+          : app.categories.first.id;
+    }
+    if (widget.initialMerchant != null) {
+      _merchant.text = widget.initialMerchant!;
+      if (_title.text.isEmpty) _title.text = widget.initialMerchant!;
+    }
+    if (widget.initialAmountPaise != null) {
+      _amount.text = (widget.initialAmountPaise! / 100).toStringAsFixed(2);
+    }
+    _attachmentId = widget.receiptId;
+    _categoryId ??= app.categories.first.id;
     _paymentId = app.paymentMethods.first.id;
     _paidBy = app.me?.id;
-    _tripId = widget.initialTripId;
     for (final u in app.users) {
       _selected[u.id] = u.id == app.me?.id || u.id != app.me?.id;
       _exact[u.id] = TextEditingController();
@@ -84,6 +108,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _paidBy = existing.paidByUserId;
       _split = existing.splitMethod;
       _attachmentId = existing.attachmentId;
+      if (existing.distanceKm != null) {
+        _mileage = true;
+        _km.text = '${existing.distanceKm}';
+        if (existing.ratePaisePerKm != null) {
+          _rate.text = (existing.ratePaisePerKm! / 100).toStringAsFixed(2);
+        }
+      }
       for (final id in _selected.keys) {
         _selected[id] = existing.participants.any((p) => p.userId == id);
       }
@@ -110,10 +141,20 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _merchant.dispose();
     _amount.dispose();
     _notes.dispose();
+    _km.dispose();
+    _rate.dispose();
     for (final c in [..._exact.values, ..._pct.values, ..._shares.values]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _recomputeMileage() {
+    final km = double.tryParse(_km.text.trim());
+    final rate = double.tryParse(_rate.text.trim());
+    if (km == null || rate == null || km <= 0 || rate <= 0) return;
+    _amount.text = (km * rate).toStringAsFixed(2);
+    setState(() {});
   }
 
   Future<void> _scan() async {
@@ -156,7 +197,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final app = context.read<JaspController>();
     final me = app.me!;
     try {
-      final amount = parseRupeesToPaise(_amount.text);
+      var amount = parseRupeesToPaise(_amount.text);
+      double? km;
+      int? ratePaise;
+      if (_mileage) {
+        km = double.tryParse(_km.text.trim());
+        final rateInr = double.tryParse(_rate.text.trim());
+        if (km == null || km <= 0 || rateInr == null || rateInr <= 0) {
+          throw const FormatException('Enter kilometres and rate');
+        }
+        ratePaise = (rateInr * 100).round();
+        amount = (km * ratePaise).round();
+      }
       final draft = Expense(
         id: widget.expenseId ?? app.newId(),
         title: _title.text.trim().isEmpty ? (_merchant.text.trim().isEmpty ? 'Expense' : _merchant.text.trim()) : _title.text.trim(),
@@ -172,13 +224,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         paidByUserId: _kind == ExpenseKind.shared ? (_paidBy ?? me.id) : me.id,
         tripId: _tripId,
         attachmentId: _attachmentId,
+        distanceKm: km,
+        ratePaisePerKm: ratePaise,
         splitMethod: _kind == ExpenseKind.shared ? _split : SplitMethod.equal,
         participants: _kind == ExpenseKind.shared
             ? _participants()
             : [ExpenseParticipant(userId: me.id, sharePaise: amount)],
         createdAt: DateTime.now(),
       );
-      await app.saveExpense(draft, isNew: widget.expenseId == null);
+      final saved = await app.saveExpense(draft, isNew: widget.expenseId == null);
+      if (_attachmentId != null) {
+        await app.attachReceiptToExpense(_attachmentId!, saved.id);
+      }
       if (mounted) context.pop();
     } catch (e) {
       if (!mounted) return;
@@ -248,11 +305,42 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             SegmentedButton<ExpenseKind>(
               segments: const [
                 ButtonSegment(value: ExpenseKind.personal, label: Text('Personal'), icon: Icon(Icons.lock_outline)),
-                ButtonSegment(value: ExpenseKind.shared, label: Text('Shared'), icon: Icon(Icons.groups_outlined)),
+                ButtonSegment(value: ExpenseKind.shared, label: Text('Roavan'), icon: Icon(Icons.groups_outlined)),
               ],
               selected: {_kind},
               onSelectionChanged: (set) => setState(() => _kind = set.first),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mileage'),
+              subtitle: const Text('km × INR/km. GPS later.'),
+              value: _mileage,
+              onChanged: (v) => setState(() {
+                _mileage = v;
+                if (v) {
+                  _title.text = _title.text.isEmpty ? 'Mileage' : _title.text;
+                  final mileageCat = app.categories.where((c) => c.id == 'cat-mileage');
+                  if (mileageCat.isNotEmpty) _categoryId = mileageCat.first.id;
+                  _recomputeMileage();
+                }
+              }),
+            ),
+            if (_mileage) ...[
+              TextFormField(
+                controller: _km,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Kilometres'),
+                onChanged: (_) => _recomputeMileage(),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _rate,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Rate (INR per km)'),
+                onChanged: (_) => _recomputeMileage(),
+              ),
+              const SizedBox(height: 12),
+            ],
             const SizedBox(height: 12),
             DropdownButtonFormField<Necessity>(
               value: _necessity,
@@ -305,15 +393,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 },
                 child: const Text('Add custom payment method'),
               ),
-            ),
-            DropdownButtonFormField<String?>(
-              value: _tripId,
-              decoration: const InputDecoration(labelText: 'Trip (optional)'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('None')),
-                for (final t in app.trips) DropdownMenuItem(value: t.id, child: Text(t.name)),
-              ],
-              onChanged: (v) => setState(() => _tripId = v),
             ),
             const SizedBox(height: 12),
             TextFormField(

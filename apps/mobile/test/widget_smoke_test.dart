@@ -17,7 +17,7 @@ class _OfflineClient extends http.BaseClient {
 }
 
 void main() {
-  testWidgets('login then dashboard shows today/month/year', (tester) async {
+  testWidgets('login then dashboard shows this month, personal vs Roavan', (tester) async {
     final controller = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await controller.bootstrap();
     await tester.pumpWidget(
@@ -33,9 +33,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hi, ${jayan.displayName}'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
     expect(find.text('This month'), findsOneWidget);
-    expect(find.text('This year'), findsOneWidget);
+    expect(find.text('Personal'), findsWidgets);
+    expect(find.text('Roavan'), findsWidgets);
 
     Finder nav(String label) =>
         find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -44,18 +44,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search title, merchant, notes'), findsOneWidget);
 
-    await tester.tap(nav('Shared'));
+    await tester.tap(nav('Roavan'));
     await tester.pumpAndSettle();
-    expect(find.text('Shared expenses'), findsOneWidget);
-
-    await tester.tap(nav('Trips'));
-    await tester.pumpAndSettle();
-    expect(find.text('Munnar weekend'), findsOneWidget);
+    expect(find.text('How much each paid'), findsOneWidget);
+    expect(find.text('Who owes whom'), findsOneWidget);
+    expect(find.text('Add Roavan'), findsOneWidget);
+    expect(nav('Trips'), findsNothing);
 
     await tester.tap(nav('More'));
     await tester.pumpAndSettle();
     expect(find.text('Budgets'), findsOneWidget);
     expect(find.text('Analytics'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Monthly reports'), findsOneWidget);
+    expect(find.text('Receipts inbox'), findsOneWidget);
   });
 }

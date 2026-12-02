@@ -5,6 +5,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Visibility } from '../common/enums';
 
 @Entity({ name: 'budgets' })
 export class Budget {
@@ -16,6 +17,9 @@ export class Budget {
 
   @Column({ name: 'category_id', type: 'uuid', nullable: true })
   categoryId!: string | null;
+
+  @Column({ type: 'text', default: 'personal' })
+  visibility!: Visibility;
 
   @Column({ type: 'int' })
   year!: number;

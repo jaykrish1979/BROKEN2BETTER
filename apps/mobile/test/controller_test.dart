@@ -38,6 +38,14 @@ void main() {
     final shared = app.visibleExpenses(const ExpenseFilters(sharedOnly: true));
     expect(shared.every((e) => e.kind == ExpenseKind.shared), isTrue);
     expect(shared, isNotEmpty);
+
+    expect(app.roavanExpenses.every((e) => e.kind == ExpenseKind.shared), isTrue);
+    expect(app.roavanExpenses, isNotEmpty);
+    expect(app.roavanExpenses.any((e) => e.kind == ExpenseKind.personal), isFalse);
+    expect(app.visibleExpenses().any((e) => e.kind == ExpenseKind.personal), isTrue);
+    expect(app.visibleExpenses().any((e) => e.kind == ExpenseKind.shared), isTrue);
+    expect(app.roavanPaidTotals()[jayan.id], greaterThan(0));
+    expect(app.roavanPaidTotals()[shinoj.id], greaterThan(0));
   });
 
   test('search and necessity filters', () async {
@@ -48,6 +56,59 @@ void main() {
     expect(fuel, isNotEmpty);
     final luxury = app.visibleExpenses(const ExpenseFilters(necessity: Necessity.luxury));
     expect(luxury.every((e) => e.necessity == Necessity.luxury), isTrue);
+  });
+
+  test('date range and payment filters', () async {
+    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+    await app.bootstrap();
+    await app.login(email: jayan.email, password: demoPassword);
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final ranged = app.visibleExpenses(ExpenseFilters(from: monthStart, to: now));
+    expect(ranged, isNotEmpty);
+    final upi = app.visibleExpenses(const ExpenseFilters(paymentMethodId: 'pay-upi'));
+    expect(upi.every((e) => e.paymentMethodId == 'pay-upi'), isTrue);
+  });
+
+  test('mileage km × rate and closeable monthly report', () async {
+    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+    await app.bootstrap();
+    await app.login(email: jayan.email, password: demoPassword);
+    final saved = await app.saveExpense(
+      Expense(
+        id: app.newId(),
+        title: 'Office run',
+        amountPaise: 12000,
+        kind: ExpenseKind.personal,
+        necessity: Necessity.necessary,
+        categoryId: 'cat-mileage',
+        paymentMethodId: 'pay-cash',
+        spentAt: DateTime.now(),
+        ownerId: jayan.id,
+        paidByUserId: jayan.id,
+        splitMethod: SplitMethod.equal,
+        participants: [ExpenseParticipant(userId: jayan.id, sharePaise: 12000)],
+        createdAt: DateTime.now(),
+        distanceKm: 10,
+        ratePaisePerKm: 1200,
+      ),
+    );
+    expect(saved.distanceKm, 10);
+    expect(saved.amountPaise, 12000);
+
+    final now = DateTime.now();
+    final closed = await app.closeMonth(year: now.year, month: now.month, kind: ExpenseKind.personal);
+    expect(closed.isClosed, isTrue);
+    expect(app.closedReport(year: now.year, month: now.month, kind: ExpenseKind.personal), isNotNull);
+  });
+
+  test('settle up clears Roavan nets', () async {
+    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+    await app.bootstrap();
+    await app.login(email: jayan.email, password: demoPassword);
+    expect(app.nets().values.any((v) => v != 0), isTrue);
+    await app.settleUp();
+    expect(app.nets().values.every((v) => v == 0), isTrue);
   });
 
   test('wrong password fails', () async {

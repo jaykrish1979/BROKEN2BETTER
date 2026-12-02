@@ -24,3 +24,11 @@ export function paiseToInr(paise: number): string {
 export function roundInr(amount: string | number): string {
   return paiseToInr(inrToPaise(amount));
 }
+
+/** km × ₹/km, rounded to paise. */
+export function mileageAmountInr(distanceKm: number, rateInrPerKm: number): string {
+  if (!(distanceKm > 0) || !(rateInrPerKm > 0)) {
+    throw new Error('Mileage needs positive km and rate');
+  }
+  return paiseToInr(Math.round(distanceKm * rateInrPerKm * 100));
+}

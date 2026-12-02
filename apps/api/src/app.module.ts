@@ -18,6 +18,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { OcrModule } from './ocr/ocr.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
 import { RecurringModule } from './recurring/recurring.module';
+import { ReportsModule } from './reports/reports.module';
 import { SearchModule } from './search/search.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { TripsModule } from './trips/trips.module';
@@ -51,6 +52,7 @@ import { UsersModule } from './users/users.module';
     SettlementsModule,
     BudgetsModule,
     RecurringModule,
+    ReportsModule,
     NotificationsModule,
     InsightsModule,
     SearchModule,

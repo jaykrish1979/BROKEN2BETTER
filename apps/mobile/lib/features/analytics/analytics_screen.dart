@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/controller.dart';
-import '../../data/models.dart';
 import '../../data/money.dart';
 import '../../ui/widgets.dart';
 
@@ -15,17 +14,8 @@ class AnalyticsScreen extends StatelessWidget {
     final app = context.watch<JaspController>();
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
-    final monthItems = app.visibleExpenses(ExpenseFilters(from: monthStart, to: now));
-    final byCat = <String, int>{};
-    final byNeed = <Necessity, int>{
-      Necessity.necessary: 0,
-      Necessity.optional: 0,
-      Necessity.luxury: 0,
-    };
-    for (final e in monthItems) {
-      byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + e.amountPaise;
-      byNeed[e.necessity] = (byNeed[e.necessity] ?? 0) + e.amountPaise;
-    }
+    final byCat = app.categoryBreakdown(from: monthStart, to: now);
+    final byPay = app.paymentBreakdown(from: monthStart, to: now);
     final months = <BarChartGroupData>[];
     final labels = <int, String>{};
     for (var i = 5; i >= 0; i--) {
@@ -44,7 +34,7 @@ class AnalyticsScreen extends StatelessWidget {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    final catColors = [
+    final colors = [
       scheme.primary,
       scheme.tertiary,
       scheme.secondary,
@@ -55,6 +45,7 @@ class AnalyticsScreen extends StatelessWidget {
       Colors.brown,
     ];
     final catEntries = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final payEntries = byPay.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Analytics')),
@@ -74,7 +65,7 @@ class AnalyticsScreen extends StatelessWidget {
                           PieChartSectionData(
                             value: catEntries[i].value.toDouble(),
                             title: app.categoryById(catEntries[i].key).name,
-                            color: catColors[i % catColors.length],
+                            color: colors[i % colors.length],
                             radius: 70,
                             titleStyle: const TextStyle(fontSize: 10, color: Colors.white),
                           ),
@@ -107,11 +98,53 @@ class AnalyticsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Text('Necessity mix', style: Theme.of(context).textTheme.titleMedium),
-          ...Necessity.values.map(
-            (n) => ListTile(
-              title: Text(necessityLabel(n)),
-              trailing: Text(formatPaise(byNeed[n] ?? 0)),
+          Text('This month by payment method', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          if (payEntries.isEmpty)
+            const EmptyState(icon: Icons.payments_outlined, title: 'No payments this month')
+          else
+            SizedBox(
+              height: 220,
+              child: BarChart(
+                BarChartData(
+                  barGroups: [
+                    for (var i = 0; i < payEntries.length; i++)
+                      BarChartGroupData(
+                        x: i,
+                        barRods: [
+                          BarChartRodData(
+                            toY: payEntries[i].value / 100,
+                            width: 18,
+                            color: colors[i % colors.length],
+                          ),
+                        ],
+                      ),
+                  ],
+                  titlesData: FlTitlesData(
+                    leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (v, _) {
+                          final i = v.toInt();
+                          if (i < 0 || i >= payEntries.length) return const SizedBox.shrink();
+                          return Text(app.paymentById(payEntries[i].key).name, style: const TextStyle(fontSize: 10));
+                        },
+                      ),
+                    ),
+                  ),
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          ...payEntries.map(
+            (e) => ListTile(
+              title: Text(app.paymentById(e.key).name),
+              trailing: Text(formatPaise(e.value)),
             ),
           ),
         ],

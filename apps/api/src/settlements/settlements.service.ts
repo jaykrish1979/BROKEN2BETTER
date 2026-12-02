@@ -42,6 +42,23 @@ export class SettlementsService {
     return qb.getMany();
   }
 
+  async settleUp(userId: string) {
+    const suggested = await this.suggested(userId);
+    const mine = suggested.filter((s) => s.fromUserId === userId || s.toUserId === userId);
+    const created = [];
+    for (const s of mine) {
+      created.push(
+        await this.create(userId, {
+          fromUserId: s.fromUserId,
+          toUserId: s.toUserId,
+          amountInr: Number(s.amountInr),
+          note: 'Roavan settle-up',
+        }),
+      );
+    }
+    return { settled: created.length, items: created };
+  }
+
   async create(userId: string, dto: CreateSettlementDto) {
     if (dto.fromUserId === dto.toUserId) {
       throw new BadRequestException('from and to must differ');

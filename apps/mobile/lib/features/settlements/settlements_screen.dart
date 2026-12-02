@@ -14,7 +14,7 @@ class SettlementsScreen extends StatelessWidget {
     final app = context.watch<JaspController>();
     final nets = app.nets();
     return Scaffold(
-      appBar: AppBar(title: const Text('Settlements')),
+      appBar: AppBar(title: const Text('Roavan settlements')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _record(context),
         icon: const Icon(Icons.add),
@@ -22,6 +22,21 @@ class SettlementsScreen extends StatelessWidget {
       ),
       body: ListView(
         children: [
+          if (nets.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: FilledButton(
+                onPressed: () async {
+                  await app.settleUp();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Roavan settlement recorded')),
+                    );
+                  }
+                },
+                child: const Text('Settle up'),
+              ),
+            ),
           const ListTile(title: Text('Outstanding')),
           if (nets.isEmpty)
             const Padding(

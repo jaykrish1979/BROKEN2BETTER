@@ -4,7 +4,9 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -36,8 +38,22 @@ export class AttachmentsController {
     return this.attachments.create(ownerId, dto, file);
   }
 
+  @Get()
+  list(@CurrentUserId() ownerId: string, @Query('unattached') unattached?: string) {
+    return this.attachments.list(ownerId, unattached === 'true' || unattached === '1');
+  }
+
   @Get(':id')
   get(@CurrentUserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.attachments.getOwned(id, ownerId);
+  }
+
+  @Patch(':id')
+  attach(
+    @CurrentUserId() ownerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { expenseId?: string | null },
+  ) {
+    return this.attachments.attachToExpense(ownerId, id, body.expenseId ?? null);
   }
 }

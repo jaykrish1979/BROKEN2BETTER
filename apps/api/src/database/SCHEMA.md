@@ -21,11 +21,12 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 | `categories` | System catalog + per-user custom. |
 | `payment_methods` | System catalog (UPI, cash, cards, net banking) + custom. |
 | `trips` / `trip_members` | Shared trip groups. |
-| `expenses` | Personal (`owner_id` only) or shared. `necessity` necessary/optional/luxury. |
+| `expenses` | Personal (`owner_id` only) or shared. Optional `title`, mileage `distance_km` × `rate_inr_per_km`. `necessity` necessary/optional/luxury. |
 | `expense_participants` | Split lines (equal / percentage / custom / shares). |
 | `settlements` | Recorded paybacks. Suggested nets are computed, not stored. |
-| `budgets` | Monthly overall or per-category; 80%/100% flags in-app. |
-| `recurring_expenses` | Templates; `POST /v1/recurring/:id/generate` materializes an expense. |
+| `budgets` | Monthly overall or per-category. `visibility` personal (private) or shared (Roavan). 80%/100% flags in-app. |
+| `recurring_expenses` | Templates; `POST /v1/recurring/:id/generate` materializes an expense. Shared templates are visible to both partners. |
+| `monthly_reports` | Closeable personal (private) or Roavan (shared) period summaries. |
 | `notifications` | In-app (push later). |
 | `attachments` | Receipt files. `storage_backend` `local` or `spaces`. |
 | `receipt_ocr_results` | ML Kit / future cloud parse. |

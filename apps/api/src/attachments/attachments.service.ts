@@ -81,4 +81,20 @@ export class AttachmentsService {
     }
     return row;
   }
+
+  list(ownerId: string, unattached?: boolean) {
+    const qb = this.attachments
+      .createQueryBuilder('a')
+      .where('a.owner_id = :ownerId', { ownerId })
+      .andWhere('a.deleted_at IS NULL')
+      .orderBy('a.created_at', 'DESC');
+    if (unattached) qb.andWhere('a.expense_id IS NULL');
+    return qb.getMany();
+  }
+
+  async attachToExpense(ownerId: string, id: string, expenseId: string | null) {
+    const row = await this.getOwned(id, ownerId);
+    row.expenseId = expenseId;
+    return this.attachments.save(row);
+  }
 }

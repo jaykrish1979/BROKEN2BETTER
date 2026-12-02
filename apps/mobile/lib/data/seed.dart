@@ -39,17 +39,6 @@ Snapshot demoSnapshot({required DateTime now}) {
     ],
   );
 
-  final trip = Trip(
-    id: 'trip-munnar',
-    name: 'Munnar weekend',
-    place: 'Munnar',
-    startsOn: monthStart.add(const Duration(days: 2)),
-    endsOn: monthStart.add(const Duration(days: 4)),
-    memberIds: [jayan.id, shinoj.id],
-    ownerId: jayan.id,
-    notes: 'Hotel + fuel + dinner.',
-  );
-
   final expenses = <Expense>[
     Expense(
       id: 'exp-grocery',
@@ -79,7 +68,6 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 3, hours: 21)),
       ownerId: jayan.id,
       paidByUserId: jayan.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.equal,
       participants: sharedDinner,
       createdAt: now,
@@ -96,7 +84,6 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 2, hours: 9)),
       ownerId: shinoj.id,
       paidByUserId: shinoj.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.shares,
       participants: fuel,
       createdAt: now,
@@ -113,10 +100,34 @@ Snapshot demoSnapshot({required DateTime now}) {
       spentAt: monthStart.add(const Duration(days: 2)),
       ownerId: jayan.id,
       paidByUserId: jayan.id,
-      tripId: trip.id,
       splitMethod: SplitMethod.equal,
       participants: split.allocate(
         amountPaise: 640000,
+        method: SplitMethod.equal,
+        participants: [
+          ExpenseParticipant(userId: jayan.id),
+          ExpenseParticipant(userId: shinoj.id),
+        ],
+      ),
+      createdAt: now,
+    ),
+    Expense(
+      id: 'exp-mileage',
+      title: 'Airport run',
+      merchant: 'Mileage',
+      amountPaise: 26400,
+      kind: ExpenseKind.shared,
+      necessity: Necessity.necessary,
+      categoryId: 'cat-mileage',
+      paymentMethodId: 'pay-cash',
+      spentAt: monthStart.add(const Duration(days: 4, hours: 11)),
+      ownerId: jayan.id,
+      paidByUserId: jayan.id,
+      splitMethod: SplitMethod.equal,
+      distanceKm: 22,
+      ratePaisePerKm: 1200,
+      participants: split.allocate(
+        amountPaise: 26400,
         method: SplitMethod.equal,
         participants: [
           ExpenseParticipant(userId: jayan.id),
@@ -147,7 +158,7 @@ Snapshot demoSnapshot({required DateTime now}) {
     categories: seededCategories,
     paymentMethods: seededPaymentMethods,
     expenses: expenses,
-    trips: [trip],
+    trips: const [],
     settlements: [
       Settlement(
         id: 'set-1',
@@ -156,7 +167,6 @@ Snapshot demoSnapshot({required DateTime now}) {
         amountPaise: 20000,
         settledAt: monthStart.add(const Duration(days: 5)),
         note: 'UPI partial settle after dinner',
-        tripId: trip.id,
       ),
     ],
     budgets: [
@@ -174,6 +184,50 @@ Snapshot demoSnapshot({required DateTime now}) {
         year: now.year,
         limitPaise: 800000,
         ownerId: jayan.id,
+      ),
+      Budget(
+        id: 'bud-roavan',
+        categoryId: 'cat-dining',
+        month: now.month,
+        year: now.year,
+        limitPaise: 1000000,
+        ownerId: jayan.id,
+        kind: ExpenseKind.shared,
+      ),
+    ],
+    recurring: [
+      RecurringTemplate(
+        id: 'rec-rent',
+        title: 'House rent',
+        amountPaise: 1800000,
+        kind: ExpenseKind.shared,
+        interval: RecurringInterval.monthly,
+        nextRunOn: DateTime(now.year, now.month, 1),
+        ownerId: jayan.id,
+        paidByUserId: jayan.id,
+        categoryId: 'cat-rent',
+        paymentMethodId: 'pay-upi',
+      ),
+      RecurringTemplate(
+        id: 'rec-fiber',
+        title: 'Jio Fiber',
+        amountPaise: 99900,
+        kind: ExpenseKind.personal,
+        interval: RecurringInterval.monthly,
+        nextRunOn: DateTime(now.year, now.month, 5),
+        ownerId: jayan.id,
+        paidByUserId: jayan.id,
+        categoryId: 'cat-internet',
+        paymentMethodId: 'pay-upi',
+      ),
+    ],
+    receipts: [
+      ReceiptInboxItem(
+        id: 'rcpt-inbox-1',
+        filename: 'gpay-saffron.jpg',
+        createdAt: now.subtract(const Duration(hours: 2)),
+        merchant: 'SAFFRON KITCHEN',
+        amountPaise: 76650,
       ),
     ],
     notices: [

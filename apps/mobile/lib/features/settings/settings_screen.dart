@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/controller.dart';
+import '../../data/defaults.dart';
 import '../../data/models.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -58,7 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 8),
           FilledButton.tonal(
-            onPressed: () => app.updateSettings(app.settings.copyWith(apiBaseUrl: _base.text.trim())),
+            onPressed: () => app.updateSettings(
+              app.settings.copyWith(apiBaseUrl: normalizeApiBaseUrl(_base.text.trim())),
+            ),
             child: const Text('Save API URL'),
           ),
           const SizedBox(height: 24),

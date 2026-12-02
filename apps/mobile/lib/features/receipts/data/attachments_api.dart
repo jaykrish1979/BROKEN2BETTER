@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import '../../../data/models.dart';
+import '../../../data/defaults.dart';
 import '../../../seed/phase1_users.dart';
 import '../domain/parsed_receipt.dart';
 

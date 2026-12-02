@@ -16,7 +16,11 @@ export class RecurringService {
   ) {}
 
   list(userId: string) {
-    return this.recurring.find({ where: { ownerId: userId }, order: { nextRunOn: 'ASC' } });
+    return this.recurring
+      .createQueryBuilder('r')
+      .where('r.owner_id = :userId OR r.visibility = :shared', { userId, shared: 'shared' })
+      .orderBy('r.next_run_on', 'ASC')
+      .getMany();
   }
 
   async create(userId: string, dto: CreateRecurringDto) {
@@ -95,7 +99,11 @@ export class RecurringService {
   }
 
   private async owned(userId: string, id: string) {
-    const row = await this.recurring.findOne({ where: { id, ownerId: userId } });
+    const row = await this.recurring
+      .createQueryBuilder('r')
+      .where('r.id = :id', { id })
+      .andWhere('r.owner_id = :userId OR r.visibility = :shared', { userId, shared: 'shared' })
+      .getOne();
     if (!row) throw new NotFoundException('Recurring expense not found');
     return row;
   }

@@ -7,7 +7,9 @@ import '../seed/phase1_users.dart';
 import 'api/api_client.dart';
 import 'api/jasp_api.dart';
 import 'catalogs.dart';
+import 'defaults.dart';
 import 'models.dart';
+import 'money.dart';
 import 'seed.dart';
 import 'split.dart';
 import 'store.dart';
@@ -25,7 +27,7 @@ class JaspController extends ChangeNotifier {
   })  : _store = store,
         _clock = clock ?? DateTime.now,
         _http = httpClient ?? http.Client() {
-    settings = AppSettings.fromJson(_store.getJson(_kSettings) ?? const {});
+    settings = AppSettings.fromJson(_store.getJson(_kSettings) ?? {'apiBaseUrl': kDefaultApiBaseUrl});
     _apiClient = ApiClient(
       client: _http,
       baseUrl: settings.apiBaseUrl,
@@ -75,6 +77,9 @@ class JaspController extends ChangeNotifier {
   List<Settlement> get settlements => snapshot.settlements;
   List<Budget> get budgets => snapshot.budgets;
   List<AppNotice> get notices => snapshot.notices;
+  List<RecurringTemplate> get recurring => snapshot.recurring;
+  List<ReceiptInboxItem> get receipts => snapshot.receipts;
+  List<MonthlyReport> get reports => snapshot.reports;
 
   int get unreadNotices => notices.where((n) => !n.read).length;
 
@@ -208,8 +213,8 @@ class JaspController extends ChangeNotifier {
   }
 
   Future<void> updateSettings(AppSettings next) async {
-    settings = next;
-    _applyBaseUrl(next.apiBaseUrl);
+    settings = next.copyWith(apiBaseUrl: normalizeApiBaseUrl(next.apiBaseUrl));
+    _applyBaseUrl(settings.apiBaseUrl);
     await _store.setJson(_kSettings, next.toJson());
     notifyListeners();
   }
@@ -259,9 +264,40 @@ class JaspController extends ChangeNotifier {
     return list;
   }
 
-  int spentInRange({required DateTime from, required DateTime to, String? categoryId}) {
-    return visibleExpenses(ExpenseFilters(from: from, to: to, categoryId: categoryId))
+  int spentInRange({
+    required DateTime from,
+    required DateTime to,
+    String? categoryId,
+    ExpenseKind? kind,
+  }) {
+    return visibleExpenses(ExpenseFilters(from: from, to: to, categoryId: categoryId, kind: kind))
         .fold<int>(0, (sum, e) => sum + _myShare(e));
+  }
+
+  int householdSpentInRange({
+    required DateTime from,
+    required DateTime to,
+    ExpenseKind? kind,
+    String? categoryId,
+  }) {
+    return visibleExpenses(ExpenseFilters(from: from, to: to, categoryId: categoryId, kind: kind))
+        .fold<int>(0, (sum, e) => sum + e.amountPaise);
+  }
+
+  Map<String, int> categoryBreakdown({required DateTime from, required DateTime to, ExpenseKind? kind}) {
+    final map = <String, int>{};
+    for (final e in visibleExpenses(ExpenseFilters(from: from, to: to, kind: kind))) {
+      map[e.categoryId] = (map[e.categoryId] ?? 0) + _myShare(e);
+    }
+    return map;
+  }
+
+  Map<String, int> paymentBreakdown({required DateTime from, required DateTime to}) {
+    final map = <String, int>{};
+    for (final e in visibleExpenses(ExpenseFilters(from: from, to: to))) {
+      map[e.paymentMethodId] = (map[e.paymentMethodId] ?? 0) + _myShare(e);
+    }
+    return map;
   }
 
   int _myShare(Expense e) {
@@ -277,6 +313,27 @@ class JaspController extends ChangeNotifier {
     final uid = me?.id;
     if (uid == null) return {};
     return splitEngine.nets(me: uid, expenses: visibleExpenses(), settlements: settlements);
+  }
+
+  List<Expense> get roavanExpenses =>
+      visibleExpenses(const ExpenseFilters(kind: ExpenseKind.shared, sharedOnly: true));
+
+  Map<String, int> roavanPaidTotals() {
+    final map = <String, int>{};
+    for (final e in roavanExpenses) {
+      map[e.paidByUserId] = (map[e.paidByUserId] ?? 0) + e.amountPaise;
+    }
+    return map;
+  }
+
+  Map<String, int> roavanShareTotals() {
+    final map = <String, int>{};
+    for (final e in roavanExpenses) {
+      for (final p in e.participants) {
+        map[p.userId] = (map[p.userId] ?? 0) + p.sharePaise;
+      }
+    }
+    return map;
   }
 
   Future<Expense> saveExpense(Expense draft, {bool isNew = true}) async {
@@ -304,6 +361,8 @@ class JaspController extends ChangeNotifier {
       paidByUserId: draft.paidByUserId,
       tripId: draft.tripId,
       attachmentId: draft.attachmentId,
+      distanceKm: draft.distanceKm,
+      ratePaisePerKm: draft.ratePaisePerKm,
       splitMethod: draft.splitMethod,
       participants: allocated,
       createdAt: draft.createdAt,
@@ -364,6 +423,37 @@ class JaspController extends ChangeNotifier {
     await _persistSnapshot();
     notifyListeners();
     return saved;
+  }
+
+  Future<List<Settlement>> settleUp() async {
+    final netsNow = nets();
+    if (usingRemote) {
+      try {
+        final created = await api.settleUp();
+        snapshot = _copySnapshot(settlements: [...settlements, ...created]);
+        await _persistSnapshot();
+        notifyListeners();
+        return created;
+      } on ApiException {/* local */}
+    }
+    final created = <Settlement>[];
+    for (final e in netsNow.entries) {
+      if (e.value == 0) continue;
+      final theyOweMe = e.value > 0;
+      created.add(
+        await saveSettlement(
+          Settlement(
+            id: newId(),
+            fromUserId: theyOweMe ? e.key : me!.id,
+            toUserId: theyOweMe ? me!.id : e.key,
+            amountPaise: e.value.abs(),
+            settledAt: _clock(),
+            note: 'Roavan settle-up',
+          ),
+        ),
+      );
+    }
+    return created;
   }
 
   Future<Budget> saveBudget(Budget budget) async {
@@ -473,10 +563,145 @@ class JaspController extends ChangeNotifier {
   BudgetFlag budgetFlag(Budget budget) {
     final from = DateTime(budget.year, budget.month, 1);
     final to = DateTime(budget.year, budget.month + 1, 1).subtract(const Duration(milliseconds: 1));
-    final spent = spentInRange(from: from, to: to, categoryId: budget.categoryId);
+    final spent = budget.kind == ExpenseKind.shared
+        ? householdSpentInRange(from: from, to: to, kind: ExpenseKind.shared, categoryId: budget.categoryId)
+        : spentInRange(from: from, to: to, categoryId: budget.categoryId, kind: ExpenseKind.personal);
     if (budget.limitPaise <= 0) return BudgetFlag(spent: spent, ratio: 0);
     final ratio = spent / budget.limitPaise;
     return BudgetFlag(spent: spent, ratio: ratio);
+  }
+
+  Future<RecurringTemplate> saveRecurring(RecurringTemplate item) async {
+    var saved = item;
+    if (usingRemote) {
+      try {
+        saved = await api.createRecurring(item);
+      } on ApiException {/* local */}
+    }
+    snapshot = _copySnapshot(recurring: [...recurring.where((r) => r.id != saved.id), saved]);
+    await _persistSnapshot();
+    notifyListeners();
+    return saved;
+  }
+
+  Future<Expense?> generateRecurring(RecurringTemplate item) async {
+    if (usingRemote) {
+      try {
+        final expense = await api.generateRecurring(item.id);
+        snapshot = _copySnapshot(expenses: [...expenses.where((e) => e.id != expense.id), expense]);
+        await _persistSnapshot();
+        notifyListeners();
+        return expense;
+      } on ApiException {/* local */}
+    }
+    final expense = Expense(
+      id: newId(),
+      title: item.title,
+      merchant: item.merchant ?? item.title,
+      amountPaise: item.amountPaise,
+      kind: item.kind,
+      necessity: Necessity.necessary,
+      categoryId: item.categoryId,
+      paymentMethodId: item.paymentMethodId,
+      spentAt: _clock(),
+      notes: item.notes,
+      ownerId: me!.id,
+      paidByUserId: item.paidByUserId,
+      splitMethod: item.kind == ExpenseKind.shared ? SplitMethod.equal : SplitMethod.equal,
+      participants: item.kind == ExpenseKind.shared
+          ? users.map((u) => ExpenseParticipant(userId: u.id)).toList()
+          : [ExpenseParticipant(userId: me!.id, sharePaise: item.amountPaise)],
+      createdAt: _clock(),
+    );
+    return saveExpense(expense);
+  }
+
+  Future<ReceiptInboxItem> saveReceipt(ReceiptInboxItem item) async {
+    snapshot = _copySnapshot(receipts: [...receipts.where((r) => r.id != item.id), item]);
+    await _persistSnapshot();
+    notifyListeners();
+    return item;
+  }
+
+  Future<void> attachReceiptToExpense(String receiptId, String expenseId) async {
+    snapshot = _copySnapshot(
+      receipts: receipts.map((r) => r.id == receiptId ? r.copyWith(expenseId: expenseId) : r).toList(),
+    );
+    await _persistSnapshot();
+    notifyListeners();
+  }
+
+  MonthlyReport? closedReport({required int year, required int month, required ExpenseKind kind}) {
+    for (final r in reports) {
+      if (r.year == year && r.month == month && r.kind == kind && r.isClosed) return r;
+    }
+    return null;
+  }
+
+  Map<String, dynamic> liveMonthSnapshot({required int year, required int month, required ExpenseKind kind}) {
+    final from = DateTime(year, month, 1);
+    final to = DateTime(year, month + 1, 1).subtract(const Duration(milliseconds: 1));
+    final items = visibleExpenses(ExpenseFilters(from: from, to: to, kind: kind));
+    final byCat = <String, int>{};
+    final byPay = <String, int>{};
+    var total = 0;
+    for (final e in items) {
+      final share = kind == ExpenseKind.shared ? e.amountPaise : _myShare(e);
+      total += share;
+      byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + share;
+      byPay[e.paymentMethodId] = (byPay[e.paymentMethodId] ?? 0) + share;
+    }
+    return {
+      'year': year,
+      'month': month,
+      'visibility': kind.name,
+      'totalInr': (total / 100).toStringAsFixed(2),
+      'count': items.length,
+      'byCategory': [
+        for (final e in byCat.entries) {'key': e.key, 'amountInr': (e.value / 100).toStringAsFixed(2)},
+      ],
+      'byPaymentMethod': [
+        for (final e in byPay.entries) {'key': e.key, 'amountInr': (e.value / 100).toStringAsFixed(2)},
+      ],
+      'lines': [
+        for (final e in items)
+          {
+            'id': e.id,
+            'title': e.title,
+            'merchant': e.merchant,
+            'amountInr': (e.amountPaise / 100).toStringAsFixed(2),
+            'occurredOn': ymd(e.spentAt),
+          },
+      ],
+    };
+  }
+
+  Future<MonthlyReport> closeMonth({required int year, required int month, required ExpenseKind kind}) async {
+    if (usingRemote) {
+      try {
+        final saved = await api.closeMonth(year: year, month: month, kind: kind);
+        snapshot = _copySnapshot(reports: [...reports.where((r) => r.id != saved.id), saved]);
+        await _persistSnapshot();
+        notifyListeners();
+        return saved;
+      } on ApiException {/* local */}
+    }
+    final existing = closedReport(year: year, month: month, kind: kind);
+    if (existing != null) return existing;
+    final saved = MonthlyReport(
+      id: newId(),
+      kind: kind,
+      year: year,
+      month: month,
+      status: 'closed',
+      snapshot: liveMonthSnapshot(year: year, month: month, kind: kind),
+      closedAt: _clock(),
+      closedBy: me?.id,
+    );
+    snapshot = _copySnapshot(reports: [...reports, saved]);
+    await _persistSnapshot();
+    notifyListeners();
+    return saved;
   }
 
   Session _localLogin(String email, String password) {
@@ -519,6 +744,14 @@ class JaspController extends ChangeNotifier {
       final sets = await api.settlements();
       final buds = await api.budgets();
       final notes = await api.notices();
+      List<RecurringTemplate> rec = const [];
+      List<ReceiptInboxItem> recpts = const [];
+      try {
+        rec = await api.recurring();
+      } on ApiException {/* optional */}
+      try {
+        recpts = await api.attachments();
+      } on ApiException {/* optional */}
       snapshot = Snapshot(
         users: users.isEmpty ? demoUsers : users,
         categories: cats.isEmpty ? seededCategories : cats,
@@ -528,6 +761,9 @@ class JaspController extends ChangeNotifier {
         settlements: sets,
         budgets: buds,
         notices: notes,
+        recurring: rec,
+        receipts: recpts,
+        reports: snapshot.reports,
       );
       await _persistSnapshot();
     } on ApiException {
@@ -543,7 +779,11 @@ class JaspController extends ChangeNotifier {
     if (uid == null) return;
     final now = _clock();
     final extra = <AppNotice>[];
-    for (final b in budgets.where((b) => b.ownerId == uid && b.month == now.month && b.year == now.year)) {
+    for (final b in budgets.where((b) {
+      if (b.month != now.month || b.year != now.year) return false;
+      if (b.kind == ExpenseKind.shared) return true;
+      return b.ownerId == uid;
+    })) {
       final flag = budgetFlag(b);
       if (flag.ratio >= 1) {
         extra.add(AppNotice(
@@ -605,6 +845,9 @@ class JaspController extends ChangeNotifier {
     List<Settlement>? settlements,
     List<Budget>? budgets,
     List<AppNotice>? notices,
+    List<RecurringTemplate>? recurring,
+    List<ReceiptInboxItem>? receipts,
+    List<MonthlyReport>? reports,
   }) {
     return Snapshot(
       users: users ?? snapshot.users,
@@ -615,6 +858,9 @@ class JaspController extends ChangeNotifier {
       settlements: settlements ?? snapshot.settlements,
       budgets: budgets ?? snapshot.budgets,
       notices: notices ?? snapshot.notices,
+      recurring: recurring ?? snapshot.recurring,
+      receipts: receipts ?? snapshot.receipts,
+      reports: reports ?? snapshot.reports,
     );
   }
 }
