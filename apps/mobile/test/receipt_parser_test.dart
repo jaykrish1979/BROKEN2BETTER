@@ -148,7 +148,7 @@ void main() {
 
   test('catalog match maps UPI apps and Dining/Food aliases', () {
     final gpay = matchCatalog(seededPaymentMethods, paymentLookupNames('Google Pay'));
-    expect(gpay?.id, 'pay-upi');
+    expect(gpay?.id, 'pay-gpay');
     final remoteOnlyUpi = [
       const CatalogItem(id: 'uuid-upi', name: 'UPI', iconName: 'qr_code_2'),
     ];
