@@ -141,7 +141,7 @@ Permissions: `CAMERA`, `READ_MEDIA_IMAGES` (and `READ_EXTERNAL_STORAGE` maxSdk 3
 How to test:
 
 1. Physical Android device or emulator **with Google Play** (ML Kit unbundled model).
-2. Open the demo screen → Camera or Gallery → confirm merchant / amount / date / category / payment prefills. UPI screenshots (GPay, PhonePe, Paytm) work the same way.
+2. Open Scan bill → camera (focus / torch / crop / retake) or Gallery → review raw OCR + mapped fields → confirm merchant / amount / date. UPI screenshots (GPay, PhonePe, Paytm) work the same way.
 3. Optional: with the deployed API, default is `https://jasp.roavan.in/v1`. Local Nest on an emulator is `http://10.0.2.2:3000/v1`. Post metadata + OCR.
 4. Parser-only (no device): `flutter test` uses `testdata/receipts`.
 

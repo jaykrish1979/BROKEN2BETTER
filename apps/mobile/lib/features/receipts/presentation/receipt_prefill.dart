@@ -1,6 +1,6 @@
 import '../domain/parsed_receipt.dart';
 
-/// Fields the expense form should receive.
+/// Fields the expense form should receive after the user reviews OCR.
 class ExpensePrefill {
   const ExpensePrefill({
     this.amountInr,
@@ -13,6 +13,7 @@ class ExpensePrefill {
     this.notes,
     this.source,
     this.upiApp,
+    this.imagePath,
   });
 
   final String? amountInr;
@@ -25,6 +26,7 @@ class ExpensePrefill {
   final String? notes;
   final ReceiptSource? source;
   final String? upiApp;
+  final String? imagePath;
 
   ExpensePrefill copyWith({
     String? amountInr,
@@ -37,6 +39,7 @@ class ExpensePrefill {
     String? notes,
     ReceiptSource? source,
     String? upiApp,
+    String? imagePath,
   }) {
     return ExpensePrefill(
       amountInr: amountInr ?? this.amountInr,
@@ -49,12 +52,13 @@ class ExpensePrefill {
       notes: notes ?? this.notes,
       source: source ?? this.source,
       upiApp: upiApp ?? this.upiApp,
+      imagePath: imagePath ?? this.imagePath,
     );
   }
 }
 
 class ReceiptPrefillController {
-  ExpensePrefill fromParsed(ParsedReceipt parsed, {String? attachmentId}) {
+  ExpensePrefill fromParsed(ParsedReceipt parsed, {String? attachmentId, String? imagePath}) {
     return ExpensePrefill(
       amountInr: parsed.amount?.rupees,
       merchant: parsed.merchant,
@@ -66,6 +70,7 @@ class ReceiptPrefillController {
       notes: formatPrefillNotes(parsed),
       source: parsed.source,
       upiApp: parsed.upiApp,
+      imagePath: imagePath,
     );
   }
 
@@ -75,8 +80,7 @@ class ReceiptPrefillController {
       lines.add('Paid via ${parsed.paymentMethodName}');
     }
     for (final item in parsed.lineItems) {
-      final qty = item.quantity == null ? '' : ' x${item.quantity}';
-      lines.add('${item.description}$qty  ${item.amount.label}');
+      lines.add(item.noteLine);
     }
     if (lines.isEmpty) return null;
     return lines.join('\n');

@@ -27,7 +27,7 @@ class ReceiptsInboxScreen extends StatelessWidget {
         children: [
           const ListTile(
             title: Text('Unattached'),
-            subtitle: Text('Scan first, turn into an expense when you are ready. OCR is the existing ML Kit flow.'),
+            subtitle: Text('Scan first, turn into an expense when you are ready. Review OCR before save.'),
           ),
           if (open.isEmpty)
             const EmptyState(icon: Icons.inbox_outlined, title: 'Inbox is clear', subtitle: 'Scan a receipt or UPI screenshot.'),
