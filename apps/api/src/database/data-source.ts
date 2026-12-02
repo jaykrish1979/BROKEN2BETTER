@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { ALL_ENTITIES } from './entities';
 import { CreateAttachmentsAndOcr1733050000000 } from './migrations/1733050000000-CreateAttachmentsAndOcr';
 import { JaspCore1733060000000 } from './migrations/1733060000000-JaspCore';
+import { ProductGaps1733070000000 } from './migrations/1733070000000-ProductGaps';
 
 export default new DataSource({
   type: 'postgres',
@@ -12,6 +13,10 @@ export default new DataSource({
   password: process.env.DATABASE_PASSWORD ?? 'jasp',
   database: process.env.DATABASE_NAME ?? 'jasp',
   entities: ALL_ENTITIES,
-  migrations: [CreateAttachmentsAndOcr1733050000000, JaspCore1733060000000],
+  migrations: [
+    CreateAttachmentsAndOcr1733050000000,
+    JaspCore1733060000000,
+    ProductGaps1733070000000,
+  ],
   synchronize: false,
 });

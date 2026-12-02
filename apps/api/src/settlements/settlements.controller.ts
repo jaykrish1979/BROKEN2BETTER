@@ -25,6 +25,11 @@ export class SettlementsController {
     return this.settlements.suggested(userId, tripId);
   }
 
+  @Post('settle-up')
+  settleUp(@CurrentUserId() userId: string) {
+    return this.settlements.settleUp(userId);
+  }
+
   @Post()
   create(@CurrentUserId() userId: string, @Body() dto: CreateSettlementDto) {
     return this.settlements.create(userId, dto);

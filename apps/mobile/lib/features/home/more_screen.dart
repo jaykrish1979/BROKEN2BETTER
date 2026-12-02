@@ -10,6 +10,7 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<JaspController>();
+    final inbox = app.receipts.where((r) => r.isUnattached).length;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
@@ -17,6 +18,7 @@ class MoreScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.savings_outlined),
             title: const Text('Budgets'),
+            subtitle: const Text('Personal private · Roavan shared'),
             onTap: () => context.push('/budgets'),
           ),
           ListTile(
@@ -25,8 +27,30 @@ class MoreScreen extends StatelessWidget {
             onTap: () => context.push('/analytics'),
           ),
           ListTile(
+            leading: const Icon(Icons.summarize_outlined),
+            title: const Text('Monthly reports'),
+            subtitle: const Text('Closeable period summaries'),
+            onTap: () => context.push('/reports'),
+          ),
+          ListTile(
+            leading: Badge(
+              isLabelVisible: inbox > 0,
+              label: Text('$inbox'),
+              child: const Icon(Icons.inbox_outlined),
+            ),
+            title: const Text('Receipts inbox'),
+            onTap: () => context.push('/receipts'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.repeat),
+            title: const Text('Recurring'),
+            subtitle: const Text('Rent, internet, and the rest'),
+            onTap: () => context.push('/recurring'),
+          ),
+          ListTile(
             leading: const Icon(Icons.handshake_outlined),
             title: const Text('Settlements'),
+            subtitle: const Text('Roavan who-owes-whom'),
             onTap: () => context.push('/settlements'),
           ),
           ListTile(

@@ -29,6 +29,12 @@ export class InsightsController {
     return this.insights.byNecessity(userId, range ?? 'month');
   }
 
+  @Get('by-month')
+  byMonth(@CurrentUserId() userId: string, @Query('months') months?: string) {
+    const n = Math.min(24, Math.max(1, Number(months ?? 6) || 6));
+    return this.insights.byMonth(userId, n);
+  }
+
   @Get('merchants')
   merchants(@CurrentUserId() userId: string, @Query('range') range?: InsightRange) {
     return this.insights.merchants(userId, range ?? 'month');

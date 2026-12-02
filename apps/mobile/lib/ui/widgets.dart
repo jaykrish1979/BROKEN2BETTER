@@ -27,6 +27,12 @@ IconData catalogIcon(String name) {
       return Icons.flight_outlined;
     case 'school':
       return Icons.school_outlined;
+    case 'home':
+      return Icons.home_outlined;
+    case 'wifi':
+      return Icons.wifi_outlined;
+    case 'directions_car':
+      return Icons.directions_car_outlined;
     case 'payments':
       return Icons.payments_outlined;
     case 'qr_code_2':
@@ -141,7 +147,7 @@ String necessityLabel(Necessity n) => switch (n) {
       Necessity.luxury => 'Luxury',
     };
 
-String kindLabel(ExpenseKind k) => k == ExpenseKind.personal ? 'Personal' : 'Shared';
+String kindLabel(ExpenseKind k) => k == ExpenseKind.personal ? 'Personal' : 'Roavan';
 
 String splitLabel(SplitMethod m) => switch (m) {
       SplitMethod.equal => 'Equal',

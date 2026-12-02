@@ -17,6 +17,9 @@ import '../features/home/home_shell.dart';
 import '../features/home/more_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/receipts/presentation/receipts_inbox_screen.dart';
+import '../features/recurring/recurring_screen.dart';
+import '../features/reports/reports_screen.dart';
 import '../features/receipts/data/mlkit_ocr_engine.dart';
 import '../features/receipts/data/receipt_parser.dart';
 import '../features/receipts/presentation/receipt_capture_screen.dart';
@@ -82,6 +85,10 @@ GoRouter createRouter(JaspController controller) {
             initialKind: extra['kind'] == 'shared' ? ExpenseKind.shared : null,
             initialTripId: extra['tripId'] as String?,
             openScanner: extra['scan'] == true,
+            isMileage: extra['mileage'] == true,
+            receiptId: extra['receiptId'] as String?,
+            initialMerchant: extra['merchant'] as String?,
+            initialAmountPaise: extra['amountPaise'] as int?,
           );
         },
       ),
@@ -96,6 +103,9 @@ GoRouter createRouter(JaspController controller) {
       GoRoute(path: '/settlements', builder: (context, state) => const SettlementsScreen()),
       GoRoute(path: '/budgets', builder: (context, state) => const BudgetsScreen()),
       GoRoute(path: '/analytics', builder: (context, state) => const AnalyticsScreen()),
+      GoRoute(path: '/reports', builder: (context, state) => const ReportsScreen()),
+      GoRoute(path: '/receipts', builder: (context, state) => const ReceiptsInboxScreen()),
+      GoRoute(path: '/recurring', builder: (context, state) => const RecurringScreen()),
       GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
       GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),

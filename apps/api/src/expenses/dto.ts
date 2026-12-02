@@ -10,6 +10,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { NECESSITIES, SPLIT_METHODS, VISIBILITIES } from '../common/enums';
@@ -42,11 +43,32 @@ export class ParticipantDto {
 }
 
 export class CreateExpenseDto {
-  @ApiProperty({ example: 766.5 })
+  @ApiPropertyOptional({ example: 766.5, description: 'Required unless mileage km × rate is set' })
+  @ValidateIf((o: CreateExpenseDto) => o.distanceKm == null || o.rateInrPerKm == null)
   @Type(() => Number)
   @IsNumber()
   @IsPositive()
-  amountInr!: number;
+  amountInr?: number;
+
+  @ApiPropertyOptional({ example: 'Saffron Kitchen' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  title?: string;
+
+  @ApiPropertyOptional({ example: 42.5, description: 'Mileage kilometres' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  distanceKm?: number;
+
+  @ApiPropertyOptional({ example: 12, description: 'INR per kilometre' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  rateInrPerKm?: number;
 
   @ApiProperty({ enum: VISIBILITIES })
   @IsIn([...VISIBILITIES])
@@ -162,6 +184,26 @@ export class UpdateExpenseDto {
   @IsOptional()
   @IsDateString()
   occurredOn?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  title?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  distanceKm?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  rateInrPerKm?: number | null;
 
   @ApiPropertyOptional({ type: [ParticipantDto] })
   @IsOptional()

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { VISIBILITIES } from '../common/enums';
 
 export class CreateBudgetDto {
   @ApiPropertyOptional({ description: 'Admin-only: create a budget for this user' })
@@ -38,6 +39,11 @@ export class CreateBudgetDto {
   @Min(1)
   @Max(100)
   warnAtPercent?: number;
+
+  @ApiPropertyOptional({ enum: VISIBILITIES, default: 'personal' })
+  @IsOptional()
+  @IsIn([...VISIBILITIES])
+  visibility?: (typeof VISIBILITIES)[number];
 }
 
 export class UpdateBudgetDto {

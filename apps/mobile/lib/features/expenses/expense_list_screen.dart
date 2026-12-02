@@ -24,7 +24,7 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
   void initState() {
     super.initState();
     if (widget.sharedOnly) {
-      filters = const ExpenseFilters(sharedOnly: true);
+      filters = const ExpenseFilters(sharedOnly: true, kind: ExpenseKind.shared);
     }
   }
 
@@ -34,13 +34,29 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
     super.dispose();
   }
 
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now.add(const Duration(days: 1)),
+      initialDateRange: filters.from != null && filters.to != null
+          ? DateTimeRange(start: filters.from!, end: filters.to!)
+          : DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+    );
+    if (picked == null) return;
+    setState(() {
+      filters = filters.copyWith(from: picked.start, to: picked.end);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<JaspController>();
     final items = app.visibleExpenses(filters.copyWith(query: _search.text));
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.sharedOnly ? 'Shared expenses' : 'Expenses'),
+        title: Text(widget.sharedOnly ? 'Roavan' : 'Expenses'),
         actions: [
           if (!widget.sharedOnly)
             IconButton(
@@ -84,7 +100,7 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
-                    label: const Text('Shared'),
+                    label: const Text('Roavan'),
                     selected: filters.kind == ExpenseKind.shared,
                     onSelected: (on) => setState(() {
                       filters = on
@@ -94,19 +110,35 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                ...Necessity.values.map(
-                  (n) => Padding(
+                FilterChip(
+                  label: Text(
+                    filters.from == null
+                        ? 'Date range'
+                        : '${ymd(filters.from!)} → ${ymd(filters.to ?? filters.from!)}',
+                  ),
+                  selected: filters.from != null,
+                  onSelected: (_) => _pickRange(),
+                  onDeleted: filters.from == null
+                      ? null
+                      : () => setState(() => filters = filters.copyWith(clearFrom: true, clearTo: true)),
+                ),
+                const SizedBox(width: 8),
+                ...app.paymentMethods.map(
+                  (p) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
-                      label: Text(necessityLabel(n)),
-                      selected: filters.necessity == n,
+                      avatar: Icon(catalogIcon(p.iconName), size: 16),
+                      label: Text(p.name),
+                      selected: filters.paymentMethodId == p.id,
                       onSelected: (on) => setState(() {
-                        filters = on ? filters.copyWith(necessity: n) : filters.copyWith(clearNecessity: true);
+                        filters = on
+                            ? filters.copyWith(paymentMethodId: p.id)
+                            : filters.copyWith(clearPayment: true);
                       }),
                     ),
                   ),
                 ),
-                ...app.categories.take(6).map(
+                ...app.categories.take(8).map(
                       (c) => Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterChip(
@@ -135,7 +167,7 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
                         leading: CircleAvatar(child: Icon(catalogIcon(app.categoryById(e.categoryId).iconName))),
                         title: Text(e.title),
                         subtitle: Text(
-                          '${app.categoryById(e.categoryId).name} · ${kindLabel(e.kind)} · ${necessityLabel(e.necessity)} · ${ymd(e.spentAt)}',
+                          '${app.categoryById(e.categoryId).name} · ${kindLabel(e.kind)} · ${app.paymentById(e.paymentMethodId).name} · ${ymd(e.spentAt)}',
                         ),
                         trailing: MoneyText(e.amountPaise),
                         onTap: () => context.push('/expenses/${e.id}'),

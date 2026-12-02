@@ -110,10 +110,11 @@ Google Sign-In is **stubbed** (`POST /v1/auth/google` → 501). OTP is not imple
 | Expenses | CRUD + search/filters on `GET /v1/expenses` |
 | Splits | `equal` `percentage` `custom` `shares` |
 | Trips | `/v1/trips` + members |
-| Settlements | `/v1/settlements` `summary` `suggested` |
+| Settlements | `/v1/settlements` `summary` `suggested` `POST /v1/settlements/settle-up` |
 | Budgets | `/v1/budgets` + `/:id/status` (80%/100% flags) |
 | Recurring | `/v1/recurring` `/:id/generate` `run-due` |
-| Insights | `/v1/insights/dashboard?range=today\|month\|year` + by category/payment/necessity/merchants |
+| Insights | `/v1/insights/dashboard?range=today\|month\|year` + by category/payment/necessity/month/merchants |
+| Reports | `GET /v1/reports/monthly?year=&month=` · `POST /v1/reports/monthly/close` |
 | Search | `GET /v1/search?q=` |
 | Export | `GET /v1/exports/expenses.pdf` · `GET /v1/exports/trips/:id/pdf` |
 | OCR | `POST /v1/attachments` · `POST /v1/attachments/:id/ocr` · `POST /v1/ocr/cloud` (501) |

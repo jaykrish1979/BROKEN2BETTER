@@ -78,6 +78,13 @@ class ExpenseDetailsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (e.distanceKm != null)
+            ListTile(
+              title: const Text('Mileage'),
+              subtitle: Text(
+                '${e.distanceKm} km × ₹${((e.ratePaisePerKm ?? 0) / 100).toStringAsFixed(2)}',
+              ),
+            ),
           ListTile(title: const Text('Merchant'), subtitle: Text(e.merchant ?? '—')),
           ListTile(title: const Text('Date'), subtitle: Text(ymd(e.spentAt))),
           ListTile(title: const Text('Paid by'), subtitle: Text(app.userById(e.paidByUserId).displayName)),

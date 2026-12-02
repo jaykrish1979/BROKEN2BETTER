@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Visibility } from '../common/enums';
 import { inrToPaise, paiseToInr, roundInr } from '../common/money';
 import { ExpensesService } from '../expenses/expenses.service';
 import { Budget } from './budget.entity';
@@ -14,7 +15,16 @@ export class BudgetsService {
   ) {}
 
   list(userId: string) {
-    return this.budgets.find({ where: { ownerId: userId }, order: { year: 'DESC', month: 'DESC' } });
+    return this.budgets
+      .createQueryBuilder('b')
+      .where('(b.visibility = :personal AND b.owner_id = :userId) OR b.visibility = :shared', {
+        personal: 'personal',
+        shared: 'shared',
+        userId,
+      })
+      .orderBy('b.year', 'DESC')
+      .addOrderBy('b.month', 'DESC')
+      .getMany();
   }
 
   adminList() {
@@ -22,16 +32,20 @@ export class BudgetsService {
   }
 
   async create(userId: string, dto: CreateBudgetDto) {
-    const clash = await this.budgets
+    const visibility: Visibility = dto.visibility ?? 'personal';
+    const clashQb = this.budgets
       .createQueryBuilder('b')
-      .where('b.owner_id = :userId', { userId })
-      .andWhere('b.year = :year', { year: dto.year })
+      .where('b.year = :year', { year: dto.year })
       .andWhere('b.month = :month', { month: dto.month })
+      .andWhere('b.visibility = :visibility', { visibility })
       .andWhere(
         dto.categoryId ? 'b.category_id = :categoryId' : 'b.category_id IS NULL',
         dto.categoryId ? { categoryId: dto.categoryId } : {},
-      )
-      .getOne();
+      );
+    if (visibility === 'personal') {
+      clashQb.andWhere('b.owner_id = :userId', { userId });
+    }
+    const clash = await clashQb.getOne();
     if (clash) throw new ConflictException('Budget already exists for that month');
     return this.budgets.save(
       this.budgets.create({
@@ -41,6 +55,7 @@ export class BudgetsService {
         month: dto.month,
         amountInr: roundInr(dto.amountInr),
         warnAtPercent: dto.warnAtPercent ?? 80,
+        visibility,
       }),
     );
   }
@@ -65,6 +80,7 @@ export class BudgetsService {
       budget.year,
       budget.month,
       budget.categoryId,
+      budget.visibility,
     );
     const cap = inrToPaise(budget.amountInr);
     const percent = cap === 0 ? 0 : (spentPaise / cap) * 100;
@@ -120,7 +136,14 @@ export class BudgetsService {
   }
 
   private async owned(userId: string, id: string) {
-    const row = await this.budgets.findOne({ where: { id, ownerId: userId } });
+    const row = await this.budgets
+      .createQueryBuilder('b')
+      .where('b.id = :id', { id })
+      .andWhere('(b.visibility = :shared OR b.owner_id = :userId)', {
+        shared: 'shared',
+        userId,
+      })
+      .getOne();
     if (!row) throw new NotFoundException('Budget not found');
     return row;
   }

@@ -44,10 +44,19 @@ export class Expense {
   currency!: string;
 
   @Column({ type: 'text', nullable: true })
+  title!: string | null;
+
+  @Column({ type: 'text', nullable: true })
   merchant!: string | null;
 
   @Column({ type: 'text', nullable: true })
   note!: string | null;
+
+  @Column({ name: 'distance_km', type: 'numeric', precision: 10, scale: 2, nullable: true })
+  distanceKm!: string | null;
+
+  @Column({ name: 'rate_inr_per_km', type: 'numeric', precision: 10, scale: 2, nullable: true })
+  rateInrPerKm!: string | null;
 
   @Column({ name: 'occurred_on', type: 'date' })
   occurredOn!: string;

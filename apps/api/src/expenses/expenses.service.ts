@@ -4,7 +4,8 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { Budget } from '../budgets/budget.entity';
 import { normalizePage, paginated } from '../common/pagination';
-import { inrToPaise, paiseToInr, roundInr } from '../common/money';
+import { inrToPaise, mileageAmountInr, paiseToInr, roundInr } from '../common/money';
+import { Visibility } from '../common/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 import { TripsService } from '../trips/trips.service';
 import { CreateExpenseDto, ExpenseQueryDto, UpdateExpenseDto } from './dto';
@@ -28,11 +29,12 @@ export class ExpensesService {
   async create(userId: string, dto: CreateExpenseDto) {
     this.assertPersonalRules(userId, dto);
     if (dto.tripId) await this.trips.assertMember(userId, dto.tripId);
+    const amountInr = resolveAmountInr(dto);
     const paidBy = dto.paidByUserId ?? userId;
     const splitMethod = dto.splitMethod ?? 'equal';
     const inputs = this.participantInputs(userId, dto.visibility, dto.participants);
     const lines = calculateSplits({
-      amountInr: dto.amountInr,
+      amountInr,
       method: splitMethod,
       participants: inputs,
     });
@@ -50,10 +52,13 @@ export class ExpensesService {
         visibility: dto.visibility,
         splitMethod,
         necessity: dto.necessity ?? 'necessary',
-        amountInr: roundInr(dto.amountInr),
+        amountInr: roundInr(amountInr),
         currency: 'INR',
+        title: dto.title ?? dto.merchant ?? null,
         merchant: dto.merchant ?? null,
         note: dto.note ?? null,
+        distanceKm: dto.distanceKm != null ? roundInr(dto.distanceKm) : null,
+        rateInrPerKm: dto.rateInrPerKm != null ? roundInr(dto.rateInrPerKm) : null,
         occurredOn: dto.occurredOn.slice(0, 10),
       }),
     );
@@ -265,7 +270,23 @@ export class ExpensesService {
   ) {
     if (dto.tripId && !opts?.skipTripMember) await this.trips.assertMember(actorId, dto.tripId);
     const visibility = dto.visibility ?? current.visibility;
-    const amount = dto.amountInr ?? Number(current.amountInr);
+    const distanceKm =
+      dto.distanceKm !== undefined
+        ? dto.distanceKm
+        : current.distanceKm != null
+          ? Number(current.distanceKm)
+          : undefined;
+    const rateInrPerKm =
+      dto.rateInrPerKm !== undefined
+        ? dto.rateInrPerKm
+        : current.rateInrPerKm != null
+          ? Number(current.rateInrPerKm)
+          : undefined;
+    const amount = resolveAmountInr({
+      amountInr: dto.amountInr ?? Number(current.amountInr),
+      distanceKm: distanceKm ?? undefined,
+      rateInrPerKm: rateInrPerKm ?? undefined,
+    });
     const splitMethod = dto.splitMethod ?? current.splitMethod;
     const paidBy = dto.paidByUserId ?? current.paidByUserId;
     const inputs = this.participantInputs(
@@ -293,8 +314,21 @@ export class ExpensesService {
     current.splitMethod = splitMethod;
     current.necessity = dto.necessity ?? current.necessity;
     current.amountInr = roundInr(amount);
+    current.title = dto.title !== undefined ? dto.title : current.title;
     current.merchant = dto.merchant !== undefined ? dto.merchant : current.merchant;
     current.note = dto.note !== undefined ? dto.note : current.note;
+    current.distanceKm =
+      dto.distanceKm !== undefined
+        ? dto.distanceKm == null
+          ? null
+          : roundInr(dto.distanceKm)
+        : current.distanceKm;
+    current.rateInrPerKm =
+      dto.rateInrPerKm !== undefined
+        ? dto.rateInrPerKm == null
+          ? null
+          : roundInr(dto.rateInrPerKm)
+        : current.rateInrPerKm;
     current.occurredOn = dto.occurredOn ? dto.occurredOn.slice(0, 10) : current.occurredOn;
     await this.expenses.save(current);
     await this.replaceParticipants(current.id, lines);
@@ -329,11 +363,21 @@ export class ExpensesService {
     const occurred = new Date(expense.occurredOn);
     const year = occurred.getUTCFullYear();
     const month = occurred.getUTCMonth() + 1;
-    const matches = await this.budgets.find({ where: { ownerId: userId, year, month } });
+    const personal = await this.budgets.find({
+      where: { ownerId: userId, year, month, visibility: 'personal' },
+    });
+    const shared = await this.budgets.find({ where: { year, month, visibility: 'shared' } });
+    const matches = [...personal, ...shared].filter((b) => b.visibility === expense.visibility);
     if (matches.length === 0) return;
     for (const budget of matches) {
       if (budget.categoryId && budget.categoryId !== expense.categoryId) continue;
-      const spentPaise = await this.spentInMonth(userId, year, month, budget.categoryId);
+      const spentPaise = await this.spentInMonth(
+        userId,
+        year,
+        month,
+        budget.categoryId,
+        budget.visibility,
+      );
       const cap = inrToPaise(budget.amountInr);
       if (cap <= 0) continue;
       const pct = (spentPaise / cap) * 100;
@@ -357,15 +401,27 @@ export class ExpensesService {
     }
   }
 
-  async spentInMonth(userId: string, year: number, month: number, categoryId: string | null) {
+  async spentInMonth(
+    userId: string,
+    year: number,
+    month: number,
+    categoryId: string | null,
+    visibility?: Visibility,
+  ) {
     const from = `${year}-${String(month).padStart(2, '0')}-01`;
     const toDate = new Date(Date.UTC(year, month, 0));
     const to = toDate.toISOString().slice(0, 10);
-    const all = await this.visibleQuery(userId)
+    const qb = this.visibleQuery(userId)
       .andWhere('e.occurred_on >= :from', { from })
-      .andWhere('e.occurred_on <= :to', { to })
-      .andWhere('e.owner_id = :ownerId', { ownerId: userId })
-      .getMany();
+      .andWhere('e.occurred_on <= :to', { to });
+    if (visibility === 'personal') {
+      qb.andWhere("e.visibility = 'personal'").andWhere('e.owner_id = :ownerId', { ownerId: userId });
+    } else if (visibility === 'shared') {
+      qb.andWhere("e.visibility = 'shared'");
+    } else {
+      qb.andWhere('e.owner_id = :ownerId', { ownerId: userId });
+    }
+    const all = await qb.getMany();
     const filtered = categoryId ? all.filter((e) => e.categoryId === categoryId) : all;
     return filtered.reduce((s, e) => s + inrToPaise(e.amountInr), 0);
   }
@@ -382,4 +438,26 @@ export class ExpensesService {
     const filtered = categoryId ? all.filter((e) => e.categoryId === categoryId) : all;
     return filtered.reduce((s, e) => s + inrToPaise(e.amountInr), 0);
   }
+
+  async listForRange(userId: string, from: string, to: string, visibility?: Visibility) {
+    const qb = this.visibleQuery(userId)
+      .andWhere('e.occurred_on >= :from', { from })
+      .andWhere('e.occurred_on <= :to', { to });
+    if (visibility) qb.andWhere('e.visibility = :visibility', { visibility });
+    return qb.orderBy('e.occurred_on', 'DESC').getMany();
+  }
+}
+
+function resolveAmountInr(dto: {
+  amountInr?: number;
+  distanceKm?: number | null;
+  rateInrPerKm?: number | null;
+}): number {
+  if (dto.distanceKm != null && dto.rateInrPerKm != null) {
+    return Number(mileageAmountInr(dto.distanceKm, dto.rateInrPerKm));
+  }
+  if (dto.amountInr == null) {
+    throw new BadRequestException('amountInr or mileage km × rate is required');
+  }
+  return dto.amountInr;
 }

@@ -62,6 +62,30 @@ export class InsightsService {
     return groupSum(rows, (e) => e.necessity);
   }
 
+  async byMonth(userId: string, months = 6) {
+    const now = new Date();
+    const series = [];
+    for (let i = months - 1; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const year = d.getUTCFullYear();
+      const month = d.getUTCMonth() + 1;
+      const from = `${year}-${String(month).padStart(2, '0')}-01`;
+      const toDate = new Date(Date.UTC(year, month, 0));
+      const to = toDate.toISOString().slice(0, 10);
+      const rows = await this.expensesService.listForRange(userId, from, to);
+      const personal = rows.filter((e) => e.visibility === 'personal');
+      const shared = rows.filter((e) => e.visibility === 'shared');
+      series.push({
+        year,
+        month,
+        totalInr: sumInr(rows),
+        personalInr: sumInr(personal),
+        sharedInr: sumInr(shared),
+      });
+    }
+    return series;
+  }
+
   async merchants(userId: string, range: InsightRange = 'month') {
     const { from, to } = rangeBounds(range);
     const rows = await this.expensesService

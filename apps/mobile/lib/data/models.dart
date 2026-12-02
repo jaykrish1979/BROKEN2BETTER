@@ -1,4 +1,6 @@
 import 'catalogs.dart';
+import 'defaults.dart';
+export 'defaults.dart';
 
 enum ExpenseKind { personal, shared }
 
@@ -161,6 +163,8 @@ class Expense {
     this.notes,
     this.tripId,
     this.attachmentId,
+    this.distanceKm,
+    this.ratePaisePerKm,
   });
 
   final String id;
@@ -177,6 +181,8 @@ class Expense {
   final String paidByUserId;
   final String? tripId;
   final String? attachmentId;
+  final double? distanceKm;
+  final int? ratePaisePerKm;
   final SplitMethod splitMethod;
   final List<ExpenseParticipant> participants;
   final DateTime createdAt;
@@ -188,11 +194,17 @@ class Expense {
         'amountPaise': amountPaise,
         'amountInr': amountPaise / 100,
         'kind': kind.name,
+        'visibility': kind.name,
         'necessity': necessity.name,
         'categoryId': categoryId,
         'paymentMethodId': paymentMethodId,
         'spentAt': spentAt.toUtc().toIso8601String(),
+        'occurredOn':
+            '${spentAt.toLocal().year.toString().padLeft(4, '0')}-${spentAt.toLocal().month.toString().padLeft(2, '0')}-${spentAt.toLocal().day.toString().padLeft(2, '0')}',
         'notes': notes,
+        'note': notes,
+        if (distanceKm != null) 'distanceKm': distanceKm,
+        if (ratePaisePerKm != null) 'rateInrPerKm': ratePaisePerKm! / 100,
         'ownerId': ownerId,
         'paidByUserId': paidByUserId,
         'tripId': tripId,
@@ -210,12 +222,17 @@ class Expense {
       title: json['title'] as String? ?? json['merchant'] as String? ?? 'Expense',
       merchant: json['merchant'] as String?,
       amountPaise: amountPaise,
-      kind: expenseKindFrom(json['kind'] as String?),
+      kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
       necessity: necessityFrom(json['necessity'] as String?),
       categoryId: json['categoryId'] as String? ?? 'cat-other',
       paymentMethodId: json['paymentMethodId'] as String? ?? 'pay-upi',
-      spentAt: DateTime.parse(json['spentAt'] as String? ?? json['createdAt'] as String),
-      notes: json['notes'] as String?,
+      spentAt: DateTime.parse(
+        json['spentAt'] as String? ?? json['occurredOn'] as String? ?? json['createdAt'] as String,
+      ),
+      notes: json['notes'] as String? ?? json['note'] as String?,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      ratePaisePerKm: json['ratePaisePerKm'] as int? ??
+          ((json['rateInrPerKm'] as num?) != null ? ((json['rateInrPerKm'] as num) * 100).round() : null),
       ownerId: json['ownerId'] as String,
       paidByUserId: json['paidByUserId'] as String? ?? json['ownerId'] as String,
       tripId: json['tripId'] as String?,
@@ -327,6 +344,7 @@ class Budget {
     required this.limitPaise,
     required this.ownerId,
     this.categoryId,
+    this.kind = ExpenseKind.personal,
   });
 
   final String id;
@@ -335,6 +353,7 @@ class Budget {
   final int year;
   final int limitPaise;
   final String ownerId;
+  final ExpenseKind kind;
 
   bool get isOverall => categoryId == null;
 
@@ -344,7 +363,10 @@ class Budget {
         'month': month,
         'year': year,
         'limitPaise': limitPaise,
+        'amountInr': limitPaise / 100,
         'ownerId': ownerId,
+        'kind': kind.name,
+        'visibility': kind.name,
       };
 
   factory Budget.fromJson(Map<String, dynamic> json) {
@@ -357,6 +379,7 @@ class Budget {
       year: json['year'] as int,
       limitPaise: limitPaise,
       ownerId: json['ownerId'] as String,
+      kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
     );
   }
 }
@@ -413,14 +436,6 @@ class AppNotice {
       );
 }
 
-/// Default Nest API for a fresh install. Change in Settings if needed.
-const kDefaultApiBaseUrl = 'https://jasp.roavan.in/v1';
-
-const _retiredApiBaseUrls = {
-  'http://10.0.2.2:3000/v1',
-  'http://168.144.30.44:3000/v1',
-};
-
 class AppSettings {
   const AppSettings({
     this.theme = ThemeChoice.system,
@@ -439,12 +454,10 @@ class AppSettings {
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
-    var url = json['apiBaseUrl'] as String? ?? kDefaultApiBaseUrl;
-    if (_retiredApiBaseUrls.contains(url)) url = kDefaultApiBaseUrl;
     return AppSettings(
       theme: themeChoiceFrom(json['theme'] as String?),
       biometricEnabled: json['biometricEnabled'] as bool? ?? false,
-      apiBaseUrl: url,
+      apiBaseUrl: normalizeApiBaseUrl(json['apiBaseUrl'] as String?),
     );
   }
 
@@ -461,6 +474,188 @@ class AppSettings {
   }
 }
 
+enum RecurringInterval { daily, weekly, monthly, yearly }
+
+RecurringInterval recurringIntervalFrom(String? raw) => RecurringInterval.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => RecurringInterval.monthly,
+    );
+
+class RecurringTemplate {
+  const RecurringTemplate({
+    required this.id,
+    required this.title,
+    required this.amountPaise,
+    required this.kind,
+    required this.interval,
+    required this.nextRunOn,
+    required this.ownerId,
+    required this.paidByUserId,
+    required this.categoryId,
+    required this.paymentMethodId,
+    this.merchant,
+    this.notes,
+    this.isActive = true,
+  });
+
+  final String id;
+  final String title;
+  final int amountPaise;
+  final ExpenseKind kind;
+  final RecurringInterval interval;
+  final DateTime nextRunOn;
+  final String ownerId;
+  final String paidByUserId;
+  final String categoryId;
+  final String paymentMethodId;
+  final String? merchant;
+  final String? notes;
+  final bool isActive;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'merchant': merchant ?? title,
+        'amountPaise': amountPaise,
+        'amountInr': amountPaise / 100,
+        'kind': kind.name,
+        'visibility': kind.name,
+        'interval': interval.name,
+        'nextRunOn': nextRunOn.toUtc().toIso8601String().substring(0, 10),
+        'ownerId': ownerId,
+        'paidByUserId': paidByUserId,
+        'categoryId': categoryId,
+        'paymentMethodId': paymentMethodId,
+        'notes': notes,
+        'note': notes,
+        'isActive': isActive,
+      };
+
+  factory RecurringTemplate.fromJson(Map<String, dynamic> json) {
+    final amountPaise = json['amountPaise'] as int? ??
+        ((json['amountInr'] as num?) != null ? ((json['amountInr'] as num) * 100).round() : 0);
+    return RecurringTemplate(
+      id: json['id'] as String,
+      title: json['title'] as String? ?? json['merchant'] as String? ?? 'Recurring',
+      amountPaise: amountPaise,
+      kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
+      interval: recurringIntervalFrom(json['interval'] as String?),
+      nextRunOn: DateTime.parse(json['nextRunOn'] as String),
+      ownerId: json['ownerId'] as String,
+      paidByUserId: json['paidByUserId'] as String? ?? json['ownerId'] as String,
+      categoryId: json['categoryId'] as String? ?? 'cat-other',
+      paymentMethodId: json['paymentMethodId'] as String? ?? 'pay-upi',
+      merchant: json['merchant'] as String?,
+      notes: json['notes'] as String? ?? json['note'] as String?,
+      isActive: json['isActive'] as bool? ?? true,
+    );
+  }
+}
+
+class ReceiptInboxItem {
+  const ReceiptInboxItem({
+    required this.id,
+    required this.filename,
+    required this.createdAt,
+    this.expenseId,
+    this.merchant,
+    this.amountPaise,
+    this.notes,
+  });
+
+  final String id;
+  final String filename;
+  final DateTime createdAt;
+  final String? expenseId;
+  final String? merchant;
+  final int? amountPaise;
+  final String? notes;
+
+  bool get isUnattached => expenseId == null || expenseId!.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'filename': filename,
+        'originalFilename': filename,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'expenseId': expenseId,
+        'merchant': merchant,
+        'amountPaise': amountPaise,
+        'notes': notes,
+      };
+
+  factory ReceiptInboxItem.fromJson(Map<String, dynamic> json) {
+    return ReceiptInboxItem(
+      id: json['id'] as String,
+      filename: json['filename'] as String? ?? json['originalFilename'] as String? ?? 'receipt',
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      expenseId: json['expenseId'] as String?,
+      merchant: json['merchant'] as String?,
+      amountPaise: json['amountPaise'] as int?,
+      notes: json['notes'] as String?,
+    );
+  }
+
+  ReceiptInboxItem copyWith({String? expenseId}) => ReceiptInboxItem(
+        id: id,
+        filename: filename,
+        createdAt: createdAt,
+        expenseId: expenseId ?? this.expenseId,
+        merchant: merchant,
+        amountPaise: amountPaise,
+        notes: notes,
+      );
+}
+
+class MonthlyReport {
+  const MonthlyReport({
+    required this.id,
+    required this.kind,
+    required this.year,
+    required this.month,
+    required this.status,
+    required this.snapshot,
+    this.closedAt,
+    this.closedBy,
+  });
+
+  final String id;
+  final ExpenseKind kind;
+  final int year;
+  final int month;
+  final String status;
+  final Map<String, dynamic> snapshot;
+  final DateTime? closedAt;
+  final String? closedBy;
+
+  bool get isClosed => status == 'closed';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind.name,
+        'visibility': kind.name,
+        'year': year,
+        'month': month,
+        'status': status,
+        'snapshot': snapshot,
+        'closedAt': closedAt?.toUtc().toIso8601String(),
+        'closedBy': closedBy,
+      };
+
+  factory MonthlyReport.fromJson(Map<String, dynamic> json) {
+    return MonthlyReport(
+      id: json['id'] as String,
+      kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
+      year: json['year'] as int,
+      month: json['month'] as int,
+      status: json['status'] as String? ?? 'open',
+      snapshot: Map<String, dynamic>.from(json['snapshot'] as Map? ?? const {}),
+      closedAt: json['closedAt'] == null ? null : DateTime.parse(json['closedAt'] as String),
+      closedBy: json['closedBy'] as String?,
+    );
+  }
+}
+
 class Snapshot {
   const Snapshot({
     required this.users,
@@ -471,6 +666,9 @@ class Snapshot {
     required this.settlements,
     required this.budgets,
     required this.notices,
+    this.recurring = const [],
+    this.receipts = const [],
+    this.reports = const [],
   });
 
   final List<UserAccount> users;
@@ -481,6 +679,9 @@ class Snapshot {
   final List<Settlement> settlements;
   final List<Budget> budgets;
   final List<AppNotice> notices;
+  final List<RecurringTemplate> recurring;
+  final List<ReceiptInboxItem> receipts;
+  final List<MonthlyReport> reports;
 
   Map<String, dynamic> toJson() => {
         'users': users.map((e) => e.toJson()).toList(),
@@ -491,6 +692,9 @@ class Snapshot {
         'settlements': settlements.map((e) => e.toJson()).toList(),
         'budgets': budgets.map((e) => e.toJson()).toList(),
         'notices': notices.map((e) => e.toJson()).toList(),
+        'recurring': recurring.map((e) => e.toJson()).toList(),
+        'receipts': receipts.map((e) => e.toJson()).toList(),
+        'reports': reports.map((e) => e.toJson()).toList(),
       };
 
   factory Snapshot.fromJson(Map<String, dynamic> json) {
@@ -509,6 +713,9 @@ class Snapshot {
       settlements: list('settlements', Settlement.fromJson),
       budgets: list('budgets', Budget.fromJson),
       notices: list('notices', AppNotice.fromJson),
+      recurring: list('recurring', RecurringTemplate.fromJson),
+      receipts: list('receipts', ReceiptInboxItem.fromJson),
+      reports: list('reports', MonthlyReport.fromJson),
     );
   }
 }

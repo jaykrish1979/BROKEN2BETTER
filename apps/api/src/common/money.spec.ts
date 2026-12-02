@@ -1,4 +1,4 @@
-import { inrToPaise, paiseToInr, roundInr } from './money';
+import { inrToPaise, mileageAmountInr, paiseToInr, roundInr } from './money';
 
 describe('INR money', () => {
   it('round-trips paise', () => {
@@ -9,5 +9,10 @@ describe('INR money', () => {
 
   it('rejects junk', () => {
     expect(() => inrToPaise('abc')).toThrow(/Invalid INR/);
+  });
+
+  it('computes mileage as km × rate', () => {
+    expect(mileageAmountInr(10, 12)).toBe('120.00');
+    expect(mileageAmountInr(3.33, 12.5)).toBe('41.63');
   });
 });
