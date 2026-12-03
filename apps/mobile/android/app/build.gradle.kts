@@ -33,7 +33,21 @@ android {
         }
     }
 
+    // AGP 8 + minSdk 24 drops JAR (v1) signing by default. Sideload via Files
+    // then fails with "There was a problem parsing the package". Keep v1+v2+v3
+    // on the debug keystore used for both debug and release APKs.
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
