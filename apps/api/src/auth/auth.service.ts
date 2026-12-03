@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotImplementedException,
@@ -12,10 +13,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { Profile } from '../users/profile.entity';
 import { User } from '../users/user.entity';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { LoginDto, PinLoginDto, RegisterDto } from './dto/auth.dto';
 import { RefreshToken } from './refresh-token.entity';
 import { AuthUser } from './auth.types';
 import { isSuperAdminUser } from './super-admin';
+import { isGmailAddress, normalizeEmail } from './gmail';
+import { assertPin, GmailRequiredException, usersMatchingPin } from './pin';
 
 const BCRYPT_ROUNDS = 10;
 
@@ -38,16 +41,22 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<TokenPair> {
-    const email = dto.email.trim().toLowerCase();
+    const email = normalizeEmail(dto.email);
+    if (!isGmailAddress(email)) {
+      throw new BadRequestException('Register with a Gmail address');
+    }
+    const pin = assertPin(dto.pin);
     const existing = await this.users.findOne({ where: { email } });
     if (existing) throw new ConflictException('Email already registered');
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
     const user = await this.users.save(
       this.users.create({
         id: randomUUID(),
         email,
         displayName: dto.displayName.trim(),
         passwordHash,
+        pinHash,
         isActive: true,
       }),
     );
@@ -64,7 +73,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<TokenPair> {
-    const email = dto.email.trim().toLowerCase();
+    const email = normalizeEmail(dto.email);
     const user = await this.users
       .createQueryBuilder('u')
       .addSelect('u.passwordHash')
@@ -76,6 +85,34 @@ export class AuthService {
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid email or password');
     return this.issueTokens(user);
+  }
+
+  async loginWithPin(dto: PinLoginDto): Promise<TokenPair> {
+    const pin = assertPin(dto.pin);
+    const email = dto.email ? normalizeEmail(dto.email) : '';
+    if (email) {
+      const user = await this.users
+        .createQueryBuilder('u')
+        .addSelect('u.pinHash')
+        .where('u.email = :email', { email })
+        .getOne();
+      if (!user?.pinHash || !user.isActive) {
+        throw new UnauthorizedException('Invalid PIN');
+      }
+      const ok = await bcrypt.compare(pin, user.pinHash);
+      if (!ok) throw new UnauthorizedException('Invalid PIN');
+      return this.issueTokens(user);
+    }
+
+    const candidates = await this.users
+      .createQueryBuilder('u')
+      .addSelect('u.pinHash')
+      .where('u.isActive = :active', { active: true })
+      .getMany();
+    const matches = await usersMatchingPin(candidates, pin);
+    if (matches.length === 0) throw new UnauthorizedException('Invalid PIN');
+    if (matches.length > 1) throw new GmailRequiredException();
+    return this.issueTokens(matches[0]);
   }
 
   async refresh(rawToken: string): Promise<TokenPair> {

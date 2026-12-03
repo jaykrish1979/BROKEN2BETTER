@@ -22,7 +22,7 @@ npm test
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 — sign in as `jayan@jasp.local` or `shinoj@jasp.local` / `JaspPhase1!`.
+Open http://127.0.0.1:5173 — sign in with PIN `2468` (Jayan) or `1357` (Shinoj). Enter Gmail only if the PIN is shared.
 
 Use the deployed API instead:
 

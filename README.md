@@ -22,7 +22,7 @@ flutter run    # Android device / Play emulator
 
 If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
 
-Default API URL is `https://jasp.roavan.in/v1` (change in Settings). Login uses JWT (`POST /v1/auth/login`) with seed accounts `jayan@jasp.local` / `JaspPhase1!` (or `shinoj@jasp.local`). If the API is down, the app falls back to on-device demo data with `jayan@jasp.local` / `jasp123`.
+Default API URL is `https://jasp.roavan.in/v1` (change in Settings). Register with Gmail, a password, and a PIN you choose. Sign in with that PIN (`POST /v1/auth/pin-login`); enter Gmail only if two members picked the same PIN. Seeded partners: Jayan PIN `2468`, Shinoj PIN `1357`. If the API is down, the same PINs unlock on-device data (no dummy expenses).
 
 Full screen list and OCR notes: [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -53,7 +53,7 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 cd apps/web && npm install && npm test && npm run dev
 ```
 
-Open http://127.0.0.1:5173 and sign in as `jayan@jasp.local` or `shinoj@jasp.local` / `JaspPhase1!`. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
+Open http://127.0.0.1:5173 and sign in with PIN `2468` (Jayan) or `1357` (Shinoj). Gmail is only needed if the PIN is shared. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
 
 Whole stack including the PWA on port 4173: `docker compose up --build`.
 
@@ -82,17 +82,17 @@ docker compose up --build
 - OpenAPI UI: http://localhost:3000/v1/docs
 - OpenAPI JSON: http://localhost:3000/v1/docs-json
 
-Seed logins (password from `SEED_PASSWORD`, default **`JaspPhase1!`**):
+Seed logins (PIN from `SEED_JAYAN_PIN` / `SEED_SHINOJ_PIN`; password from `SEED_PASSWORD` for recovery):
 
-| Person | email |
-| --- | --- |
-| Jayan | `jayan@jasp.local` |
-| Shinoj | `shinoj@jasp.local` |
+| Person | email | PIN |
+| --- | --- | --- |
+| Jayan | `jayan@jasp.local` | `2468` |
+| Shinoj | `shinoj@jasp.local` | `1357` |
 
 ```bash
-curl -s -X POST localhost:3000/v1/auth/login \
+curl -s -X POST localhost:3000/v1/auth/pin-login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"jayan@jasp.local","password":"JaspPhase1!"}'
+  -d '{"pin":"2468"}'
 ```
 
 Use `Authorization: Bearer <accessToken>` on later calls. The Flutter client also sends `X-User-Id` (Jayan / Shinoj UUIDs) so OCR attachment routes keep working.
@@ -103,7 +103,7 @@ Google Sign-In is **stubbed** (`POST /v1/auth/google` → 501). OTP is not imple
 
 | Area | Routes |
 | --- | --- |
-| Auth | `POST /v1/auth/register` `login` `refresh` `logout` `google` · `GET /v1/auth/me` |
+| Auth | `POST /v1/auth/register` `pin-login` `login` `refresh` `logout` `google` · `GET /v1/auth/me` |
 | Users | `GET/PATCH /v1/users/me` · `GET /v1/users` |
 | Super-admin | `/v1/admin/*` (Jayan only). Expenses are **Roavan/shared only** — no personal lines |
 | Catalogs | `/v1/categories` · `/v1/payment-methods` |

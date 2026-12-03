@@ -14,6 +14,9 @@ export class User {
   @Column({ name: 'password_hash', type: 'text', nullable: true, select: false })
   passwordHash!: string | null;
 
+  @Column({ name: 'pin_hash', type: 'text', nullable: true, select: false })
+  pinHash!: string | null;
+
   @Column({ name: 'google_sub', type: 'text', nullable: true })
   googleSub!: string | null;
 

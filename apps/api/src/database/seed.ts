@@ -18,17 +18,16 @@ import { RecurringExpense } from '../recurring/recurring-expense.entity';
 import { Notification } from '../notifications/notification.entity';
 
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'JaspPhase1!';
+const SEED_JAYAN_PIN = process.env.SEED_JAYAN_PIN ?? '2468';
+const SEED_SHINOJ_PIN = process.env.SEED_SHINOJ_PIN ?? '1357';
 
 function skipDemoSeed(): boolean {
-  const flag = (process.env.SKIP_DEMO_SEED ?? '').trim().toLowerCase();
-  if (['1', 'true', 'yes'].includes(flag)) return true;
-  if (['0', 'false', 'no'].includes(flag)) return false;
-  return process.env.NODE_ENV === 'production';
+  const force = (process.env.FORCE_DEMO_SEED ?? '').trim().toLowerCase();
+  return !['1', 'true', 'yes'].includes(force);
 }
 
 const IDS = {
   roavan: ROAVAN_GROUP.id,
-  tripGoa: '55555555-5555-4555-8555-555555555551',
   dinner: '55555555-5555-4555-8555-555555555552',
   jayanLunch: '55555555-5555-4555-8555-555555555553',
   shinojFuel: '55555555-5555-4555-8555-555555555554',
@@ -43,15 +42,17 @@ async function upsertUser(
   id: string,
   displayName: string,
   passwordHash: string,
+  pinHash: string,
 ) {
   const repo = dataSource.getRepository(User);
   let user = await repo.findOne({ where: { id } });
   if (!user) {
-    user = repo.create({ id, email, displayName, passwordHash, isActive: true });
+    user = repo.create({ id, email, displayName, passwordHash, pinHash, isActive: true });
   } else {
     user.email = email;
     user.displayName = displayName;
     user.passwordHash = passwordHash;
+    user.pinHash = pinHash;
     user.isActive = true;
   }
   await repo.save(user);
@@ -89,61 +90,56 @@ async function seedExpense(row: Partial<Expense> & { id: string; participants: {
   }
 }
 
+async function seedRoavanGroup() {
+  const trips = dataSource.getRepository(Trip);
+  const members = dataSource.getRepository(TripMember);
+  if (await trips.findOne({ where: { id: IDS.roavan } })) return;
+  await trips.save(
+    trips.create({
+      id: IDS.roavan,
+      ownerId: PHASE1_USERS.jayan.id,
+      name: ROAVAN_GROUP.name,
+      place: ROAVAN_GROUP.place,
+      notes:
+        'Shared household group. Both Jayan and Shinoj see Roavan totals, shares, who paid, and who owes whom. Personal expenses stay private. This is not a trip.',
+    }),
+  );
+  await members.save(members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.jayan.id, role: 'owner' }));
+  await members.save(members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.shinoj.id, role: 'member' }));
+}
+
 async function run() {
   await dataSource.initialize();
   await dataSource.runMigrations();
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
-  await upsertUser(PHASE1_USERS.jayan.email, PHASE1_USERS.jayan.id, PHASE1_USERS.jayan.displayName, passwordHash);
-  await upsertUser(PHASE1_USERS.shinoj.email, PHASE1_USERS.shinoj.id, PHASE1_USERS.shinoj.displayName, passwordHash);
+  const jayanPinHash = await bcrypt.hash(SEED_JAYAN_PIN, 10);
+  const shinojPinHash = await bcrypt.hash(SEED_SHINOJ_PIN, 10);
+  await upsertUser(
+    PHASE1_USERS.jayan.email,
+    PHASE1_USERS.jayan.id,
+    PHASE1_USERS.jayan.displayName,
+    passwordHash,
+    jayanPinHash,
+  );
+  await upsertUser(
+    PHASE1_USERS.shinoj.email,
+    PHASE1_USERS.shinoj.id,
+    PHASE1_USERS.shinoj.displayName,
+    passwordHash,
+    shinojPinHash,
+  );
 
   if (skipDemoSeed()) {
+    await seedRoavanGroup();
     // eslint-disable-next-line no-console
     console.log(
-      'JASP seed: users upserted; skipping demo expenses/budgets/recurring (NODE_ENV=production or SKIP_DEMO_SEED).',
+      'JASP seed: users + Roavan group upserted; skipping demo expenses (set FORCE_DEMO_SEED=1 to opt in).',
     );
     await dataSource.destroy();
     return;
   }
 
-  const trips = dataSource.getRepository(Trip);
-  const members = dataSource.getRepository(TripMember);
-  if (!(await trips.findOne({ where: { id: IDS.roavan } }))) {
-    await trips.save(
-      trips.create({
-        id: IDS.roavan,
-        ownerId: PHASE1_USERS.jayan.id,
-        name: ROAVAN_GROUP.name,
-        place: ROAVAN_GROUP.place,
-        notes: 'Shared household group. Both Jayan and Shinoj see Roavan totals, shares, who paid, and who owes whom. Personal expenses stay private.',
-      }),
-    );
-    await members.save(
-      members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.jayan.id, role: 'owner' }),
-    );
-    await members.save(
-      members.create({ tripId: IDS.roavan, userId: PHASE1_USERS.shinoj.id, role: 'member' }),
-    );
-  }
-
-  if (!(await trips.findOne({ where: { id: IDS.tripGoa } }))) {
-    await trips.save(
-      trips.create({
-        id: IDS.tripGoa,
-        ownerId: PHASE1_USERS.jayan.id,
-        name: 'Goa weekend',
-        place: 'Goa',
-        startsOn: '2026-11-14',
-        endsOn: '2026-11-16',
-        notes: 'Seed trip for Jayan and Shinoj',
-      }),
-    );
-    await members.save(
-      members.create({ tripId: IDS.tripGoa, userId: PHASE1_USERS.jayan.id, role: 'owner' }),
-    );
-    await members.save(
-      members.create({ tripId: IDS.tripGoa, userId: PHASE1_USERS.shinoj.id, role: 'member' }),
-    );
-  }
+  await seedRoavanGroup();
 
   await seedExpense({
     id: IDS.jayanLunch,
@@ -204,7 +200,7 @@ async function run() {
     id: IDS.goaHotel,
     ownerId: PHASE1_USERS.jayan.id,
     paidByUserId: PHASE1_USERS.shinoj.id,
-    tripId: IDS.tripGoa,
+    tripId: IDS.roavan,
     categoryId: SYSTEM_CATEGORIES.hotel,
     paymentMethodId: SYSTEM_PAYMENT_METHODS.creditCard,
     visibility: 'shared',
@@ -286,7 +282,9 @@ async function run() {
   }
 
   // eslint-disable-next-line no-console
-  console.log('JASP seed complete. Login jayan@jasp.local / shinoj@jasp.local with SEED_PASSWORD.');
+  console.log(
+    'JASP seed complete. PIN login: Jayan 2468, Shinoj 1357 (override with SEED_JAYAN_PIN / SEED_SHINOJ_PIN). Password still SEED_PASSWORD.',
+  );
   await dataSource.destroy();
 }
 

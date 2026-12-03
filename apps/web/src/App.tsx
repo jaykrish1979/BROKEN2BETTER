@@ -11,7 +11,6 @@ import { ExpensesPage } from './pages/ExpensesPage';
 import { LoginPage } from './pages/LoginPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SettlementsPage } from './pages/SettlementsPage';
-import { TripsPage } from './pages/TripsPage';
 import { UsersPage } from './pages/UsersPage';
 
 function Guard({ children }: { children: ReactNode }) {
@@ -49,7 +48,6 @@ export function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/settlements" element={<SettlementsPage />} />
-        <Route path="/trips" element={<TripsPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/payment-methods" element={<PaymentMethodsPage />} />

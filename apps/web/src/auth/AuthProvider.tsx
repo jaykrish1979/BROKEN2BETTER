@@ -5,7 +5,7 @@ import type { AuthUser, TokenPair } from '../lib/types';
 type AuthState = {
   user: AuthUser | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<AuthUser>;
+  login: (pin: string, email?: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
 };
 
@@ -19,10 +19,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => sessionUser());
   const [ready] = useState(true);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const pair = await api<TokenPair>('/auth/login', {
+  const login = useCallback(async (pin: string, email?: string) => {
+    const pair = await api<TokenPair>('/auth/pin-login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ pin, ...(email ? { email } : {}) }),
     });
     sessionStore.write(pair);
     setUser(pair.user);
