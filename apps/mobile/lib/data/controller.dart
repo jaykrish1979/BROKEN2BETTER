@@ -127,21 +127,15 @@ class JaspController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login({required String pin, String? email}) async {
+  Future<void> login({required String pin}) async {
     busy = true;
     lastError = null;
     notifyListeners();
     try {
       try {
-        session = await api.loginWithPin(pin: pin, email: email);
-      } on ApiException catch (e) {
-        if (e.statusCode == 401 &&
-            (e.body.contains('GMAIL_REQUIRED') || e.body.contains('Enter Gmail to continue'))) {
-          rethrow;
-        }
-        session = _localPinLogin(pin, email);
+        session = await api.loginWithPin(pin: pin);
       } catch (_) {
-        session = _localPinLogin(pin, email);
+        session = _localPinLogin(pin);
       }
       lastEmail = session!.user.email;
       await _store.setJson(_kLastEmail, {'email': lastEmail});
@@ -161,9 +155,9 @@ class JaspController extends ChangeNotifier {
 
   Future<void> register({
     required String email,
-    required String password,
     required String displayName,
     required String pin,
+    String? password,
   }) async {
     busy = true;
     lastError = null;
@@ -172,9 +166,9 @@ class JaspController extends ChangeNotifier {
       try {
         session = await api.register(
           email: email,
-          password: password,
           displayName: displayName,
           pin: pin,
+          password: password,
         );
       } on ApiException catch (e) {
         if (e.statusCode != 0) rethrow;
@@ -199,9 +193,9 @@ class JaspController extends ChangeNotifier {
   Future<String> forgotPassword(String email) async {
     try {
       await api.forgotPassword(email);
-      return 'If an account exists, a reset email is on the way.';
+      return 'Sign in with your PIN. No email or OTP is sent.';
     } on ApiException {
-      return 'Reset is stubbed locally. Sign in with your PIN, or register again with Gmail.';
+      return 'Sign in with your PIN. No email or OTP is sent.';
     }
   }
 
@@ -707,7 +701,7 @@ class JaspController extends ChangeNotifier {
     return saved;
   }
 
-  Session _localPinLogin(String pin, String? email) {
+  Session _localPinLogin(String pin) {
     final matches = <UserAccount>[];
     final seen = <String>{};
     void add(UserAccount user) {
@@ -728,16 +722,7 @@ class JaspController extends ChangeNotifier {
     if (pin == jayanPin) add(jayan);
     if (pin == shinojPin) add(shinoj);
 
-    if (email != null && email.trim().isNotEmpty) {
-      final needle = email.trim().toLowerCase();
-      final named = matches.where((u) => u.email.toLowerCase() == needle).toList();
-      if (named.isEmpty) throw ApiException(401, 'Invalid PIN');
-      return Session(user: named.first, remote: false);
-    }
-    if (matches.isEmpty) throw ApiException(401, 'Invalid PIN');
-    if (matches.length > 1) {
-      throw ApiException(401, '{"message":"Enter Gmail to continue","code":"GMAIL_REQUIRED"}');
-    }
+    if (matches.length != 1) throw ApiException(401, 'Invalid PIN');
     return Session(user: matches.first, remote: false);
   }
 
@@ -753,6 +738,14 @@ class JaspController extends ChangeNotifier {
     required String displayName,
     required String pin,
   }) async {
+    final taken = {
+      ..._localMembers().map((m) => m['pin'] as String),
+      jayanPin,
+      shinojPin,
+    };
+    if (taken.contains(pin)) {
+      throw ApiException(409, 'PIN already in use. Choose a different PIN.');
+    }
     final user = UserAccount(id: _uuid.v4(), email: email, displayName: displayName);
     await _rememberLocalMember(user, pin);
     final existing = snapshot.users.where((u) => u.email.toLowerCase() != email.toLowerCase());

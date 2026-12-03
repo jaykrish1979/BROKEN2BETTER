@@ -35,7 +35,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const Text('OTP is skipped in Phase 1. Nest POST /v1/auth/forgot-password is called when available.'),
+            const Text('No email or OTP is sent. Sign in with the PIN you chose at registration.'),
             const SizedBox(height: 16),
             TextField(
               controller: _email,

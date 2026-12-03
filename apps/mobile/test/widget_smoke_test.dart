@@ -60,7 +60,7 @@ void main() {
     expect(find.text('Receipts inbox'), findsOneWidget);
   });
 
-  testWidgets('registration asks for Gmail, password, and a chosen PIN', (tester) async {
+  testWidgets('registration asks for Gmail username and a unique PIN', (tester) async {
     final controller = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await controller.bootstrap();
     await tester.pumpWidget(

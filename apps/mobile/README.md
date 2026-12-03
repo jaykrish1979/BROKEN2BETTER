@@ -2,7 +2,7 @@
 
 Material 3 Flutter client for **Joint And Shared Payments**. Extends the OCR slice (on-device ML Kit) with the full Phase 1 screen set and a Nest `/v1` JWT client.
 
-Personal expenses stay owner-private. Shared expenses, splits, and settlements are visible to participants. Currency is **INR**. Each member registers with **Gmail**, a password, and a PIN they choose. Sign in with that PIN (Gmail only if two people share a PIN). Jayan and Shinoj are equal. Seeded PINs when the API is down: Jayan `2468`, Shinoj `1357`. No dummy expenses are inserted.
+Personal expenses stay owner-private. Shared expenses, splits, and settlements are visible to participants. Currency is **INR**. Each member registers with **Gmail as a username** (nothing is sent) and a **unique PIN**. Sign in with that PIN only. Password is optional. Jayan and Shinoj are equal. Seeded PINs when the API is down: Jayan `2468`, Shinoj `1357`. No dummy expenses are inserted.
 
 ## Screens
 
@@ -35,7 +35,7 @@ flutter run
 
 Default API: `https://jasp.roavan.in/v1` (overridable in Settings). Local Nest: emulator `http://10.0.2.2:3000/v1`, physical device `http://<lan-ip>:3000/v1`.
 
-Login tries `POST /v1/auth/pin-login` (JWT + refresh). If that route is not up yet, the partner PINs open **local mode with no dummy expenses**. `Authorization: Bearer` and `X-User-Id` are both sent so the OCR attachment routes from PR #1 keep working.
+Login is PIN-only (`POST /v1/auth/pin-login`). If that route is not up yet, the partner PINs open **local mode with no dummy expenses**. `Authorization: Bearer` and `X-User-Id` are both sent so the OCR attachment routes from PR #1 keep working. No email or OTP is sent.
 
 Biometric unlock is a Settings flag. When the device has no hardware, unlock is treated as confirmed (stub).
 

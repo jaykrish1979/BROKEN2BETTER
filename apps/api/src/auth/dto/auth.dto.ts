@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'jayan.raghavan@gmail.com' })
+  @ApiProperty({ example: 'jayan.raghavan@gmail.com', description: 'Gmail used as username only — nothing is sent' })
   @IsEmail()
   email!: string;
 
@@ -12,13 +13,15 @@ export class RegisterDto {
   @MaxLength(80)
   displayName!: string;
 
-  @ApiProperty({ minLength: 8, example: 'JaspPhase1!' })
+  @ApiPropertyOptional({ minLength: 8, description: 'Optional. Login is PIN-only.' })
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? undefined : value))
+  @IsOptional()
   @IsString()
   @MinLength(8)
   @MaxLength(128)
-  password!: string;
+  password?: string;
 
-  @ApiProperty({ example: '2468', description: 'Member-chosen 4–8 digit PIN used to sign in' })
+  @ApiProperty({ example: '2468', description: 'Fixed 4–8 digit PIN unique to this member; used to sign in' })
   @IsString()
   @Matches(/^\d{4,8}$/, { message: 'PIN must be 4–8 digits' })
   pin!: string;
@@ -40,14 +43,6 @@ export class PinLoginDto {
   @IsString()
   @Matches(/^\d{4,8}$/, { message: 'PIN must be 4–8 digits' })
   pin!: string;
-
-  @ApiPropertyOptional({
-    example: 'jayan.raghavan@gmail.com',
-    description: 'Required when more than one member shares the same PIN',
-  })
-  @IsOptional()
-  @IsEmail()
-  email?: string;
 }
 
 export class RefreshDto {

@@ -20,25 +20,24 @@ class JaspApi {
     return _sessionFrom(body);
   }
 
-  Future<Session> loginWithPin({required String pin, String? email}) async {
+  Future<Session> loginWithPin({required String pin}) async {
     final body = await client.post('/auth/pin-login', body: {
       'pin': pin,
-      if (email != null && email.isNotEmpty) 'email': email,
     }) as Map<String, dynamic>;
     return _sessionFrom(body);
   }
 
   Future<Session> register({
     required String email,
-    required String password,
     required String displayName,
     required String pin,
+    String? password,
   }) async {
     final body = await client.post('/auth/register', body: {
       'email': email,
-      'password': password,
       'displayName': displayName,
       'pin': pin,
+      if (password != null && password.isNotEmpty) 'password': password,
     }) as Map<String, dynamic>;
     return _sessionFrom(body);
   }

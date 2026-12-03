@@ -8,6 +8,7 @@ import 'package:jasp_mobile/data/seed.dart';
 import 'package:jasp_mobile/data/store.dart';
 import 'package:jasp_mobile/features/auth/auth_rules.dart';
 
+
 class _OfflineClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
@@ -133,21 +134,25 @@ void main() {
     );
   });
 
-  test('shared PIN requires Gmail', () async {
+  test('each member PIN must be unique', () async {
     final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await app.bootstrap();
+    expect(
+      () => app.register(
+        email: 'shinoj.partner@gmail.com',
+        displayName: 'Shinoj',
+        pin: jayanPin,
+      ),
+      throwsA(isA<Exception>()),
+    );
     await app.register(
       email: 'shinoj.partner@gmail.com',
-      password: 'JaspPhase1!',
       displayName: 'Shinoj',
-      pin: jayanPin,
+      pin: '8642',
     );
+    expect(app.session?.user.email, 'shinoj.partner@gmail.com');
     await app.logout();
-    expect(
-      () => app.login(pin: jayanPin),
-      throwsA(predicate<Object>((e) => gmailRequiredError(e))),
-    );
-    await app.login(pin: jayanPin, email: jayan.email);
+    await app.login(pin: jayanPin);
     expect(app.session?.user.id, jayan.id);
   });
 }

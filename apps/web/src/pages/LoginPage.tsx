@@ -18,8 +18,6 @@ export function LoginPage() {
   const { login, logout } = useAuth();
   const navigate = useNavigate();
   const [pin, setPin] = useState('');
-  const [email, setEmail] = useState('');
-  const [showGmail, setShowGmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +26,7 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const user = await login(pin, showGmail ? email : undefined);
+      const user = await login(pin);
       if (!isPartnerSuperAdmin(user)) {
         await logout();
         setError('This console is for Jayan and Shinoj (partner super-admins).');
@@ -36,11 +34,7 @@ export function LoginPage() {
       }
       navigate('/');
     } catch (err) {
-      const message = errorMessage(err);
-      if (message.includes('Gmail') || message.includes('GMAIL_REQUIRED')) {
-        setShowGmail(true);
-      }
-      setError(message);
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -62,9 +56,8 @@ export function LoginPage() {
             JASP Super Admin
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Jayan and Shinoj both have full access. Sign in with your PIN. Enter Gmail
-            only if two members share the same PIN. Manage {ROAVAN} shared expenses,
-            users, catalogs, and settings. Personal expenses stay private to their owner.
+            Sign in with your PIN. Nothing is emailed. Jayan and Shinoj both have full
+            access to {ROAVAN} shared expenses. Personal expenses stay private to their owner.
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -79,21 +72,8 @@ export function LoginPage() {
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
               required
               inputProps={{ inputMode: 'numeric', minLength: 4, maxLength: 8, pattern: '\\d{4,8}' }}
-              helperText="4–8 digit PIN you chose at registration"
+              helperText="Your fixed 4–8 digit PIN"
             />
-            {showGmail && (
-              <TextField
-                label="Gmail"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="username"
-              />
-            )}
-            <Button type="button" onClick={() => setShowGmail((value) => !value)}>
-              {showGmail ? 'Hide Gmail' : 'Need Gmail?'}
-            </Button>
             <Button type="submit" variant="contained" size="large" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>

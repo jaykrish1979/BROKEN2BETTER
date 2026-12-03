@@ -36,9 +36,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       await context.read<JaspController>().register(
             email: _email.text.trim(),
-            password: _password.text,
             displayName: _name.text.trim(),
             pin: _pin.text.trim(),
+            password: _password.text.trim().isEmpty ? null : _password.text,
           );
       if (mounted) context.go('/home');
     } catch (e) {
@@ -58,7 +58,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const Text(
-              'Each member registers with Gmail, a password, and a PIN they choose. Jayan and Shinoj are equal. Personal stays private; Roavan is shared.',
+              'Pick a Gmail as your username (nothing is sent) and a PIN only you use. Password is optional. Jayan and Shinoj are equal. Personal stays private; Roavan is shared.',
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -71,15 +71,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Gmail'),
-              validator: (v) => isGmailAddress(v ?? '') ? null : 'Use a Gmail address',
+              decoration: const InputDecoration(
+                labelText: 'Gmail (username only)',
+                helperText: 'Not used to send mail or OTP',
+              ),
+              validator: (v) => isGmailAddress(v ?? '') ? null : 'Use a Gmail address as username',
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _password,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password'),
-              validator: (v) => (v == null || v.length < 8) ? 'Min 8 characters' : null,
+              decoration: const InputDecoration(
+                labelText: 'Password (optional)',
+                helperText: 'Login is PIN-only',
+              ),
+              validator: (v) {
+                if (v == null || v.isEmpty) return null;
+                return v.length < 8 ? 'Min 8 characters' : null;
+              },
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -90,7 +99,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(8),
               ],
-              decoration: const InputDecoration(labelText: 'Choose a PIN (4–8 digits)'),
+              decoration: const InputDecoration(labelText: 'Your PIN (4–8 digits, unique)'),
               validator: (v) => isValidPin(v ?? '') ? null : 'PIN must be 4–8 digits',
             ),
             const SizedBox(height: 12),

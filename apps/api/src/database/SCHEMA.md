@@ -39,7 +39,7 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 | `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | `SEED_PASSWORD` (default `JaspPhase1!`) | `SEED_JAYAN_PIN` (default `2468`) |
 | `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | same | `SEED_SHINOJ_PIN` (default `1357`) |
 
-New members register with a Gmail address, a password, and a PIN they choose. App login is `POST /v1/auth/pin-login` (PIN; Gmail only if the PIN is shared). Dummy expenses are **not** seeded unless `FORCE_DEMO_SEED=1`.
+New members register with a Gmail address used as username only (nothing is emailed) and a unique PIN. Password is optional. App login is PIN-only (`POST /v1/auth/pin-login`). Dummy expenses are **not** seeded unless `FORCE_DEMO_SEED=1`.
 
 ## Super-admin
 

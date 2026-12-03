@@ -22,7 +22,7 @@ flutter run    # Android device / Play emulator
 
 If `android/` is missing: `bash apps/mobile/tool/bootstrap_android.sh`.
 
-Default API URL is `https://jasp.roavan.in/v1` (change in Settings). Register with Gmail, a password, and a PIN you choose. Sign in with that PIN (`POST /v1/auth/pin-login`); enter Gmail only if two members picked the same PIN. Seeded partners: Jayan PIN `2468`, Shinoj PIN `1357`. If the API is down, the same PINs unlock on-device data (no dummy expenses).
+Default API URL is `https://jasp.roavan.in/v1` (change in Settings). Register with Gmail as a username (nothing is emailed) and a unique PIN. Sign in with that PIN only (`POST /v1/auth/pin-login`). Password is optional. Seeded partners: Jayan PIN `2468`, Shinoj PIN `1357`. If the API is down, the same PINs unlock on-device data (no dummy expenses).
 
 Full screen list and OCR notes: [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -53,7 +53,7 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 cd apps/web && npm install && npm test && npm run dev
 ```
 
-Open http://127.0.0.1:5173 and sign in with PIN `2468` (Jayan) or `1357` (Shinoj). Gmail is only needed if the PIN is shared. Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
+Open http://127.0.0.1:5173 and sign in with PIN `2468` (Jayan) or `1357` (Shinoj). Vite proxies `/v1` to the local API. Against the deployed API: `VITE_API_BASE=https://jasp.roavan.in/v1 npm run dev`.
 
 Whole stack including the PWA on port 4173: `docker compose up --build`.
 

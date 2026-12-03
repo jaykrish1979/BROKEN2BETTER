@@ -18,7 +18,7 @@ import { RefreshToken } from './refresh-token.entity';
 import { AuthUser } from './auth.types';
 import { isSuperAdminUser } from './super-admin';
 import { isGmailAddress, normalizeEmail } from './gmail';
-import { assertPin, GmailRequiredException, usersMatchingPin } from './pin';
+import { assertPin, assertPinAvailable, usersMatchingPin } from './pin';
 
 const BCRYPT_ROUNDS = 10;
 
@@ -48,7 +48,9 @@ export class AuthService {
     const pin = assertPin(dto.pin);
     const existing = await this.users.findOne({ where: { email } });
     if (existing) throw new ConflictException('Email already registered');
-    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const withPins = await this.users.createQueryBuilder('u').addSelect('u.pinHash').getMany();
+    await assertPinAvailable(withPins, pin);
+    const passwordHash = dto.password ? await bcrypt.hash(dto.password, BCRYPT_ROUNDS) : null;
     const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
     const user = await this.users.save(
       this.users.create({
@@ -89,29 +91,13 @@ export class AuthService {
 
   async loginWithPin(dto: PinLoginDto): Promise<TokenPair> {
     const pin = assertPin(dto.pin);
-    const email = dto.email ? normalizeEmail(dto.email) : '';
-    if (email) {
-      const user = await this.users
-        .createQueryBuilder('u')
-        .addSelect('u.pinHash')
-        .where('u.email = :email', { email })
-        .getOne();
-      if (!user?.pinHash || !user.isActive) {
-        throw new UnauthorizedException('Invalid PIN');
-      }
-      const ok = await bcrypt.compare(pin, user.pinHash);
-      if (!ok) throw new UnauthorizedException('Invalid PIN');
-      return this.issueTokens(user);
-    }
-
     const candidates = await this.users
       .createQueryBuilder('u')
       .addSelect('u.pinHash')
       .where('u.isActive = :active', { active: true })
       .getMany();
     const matches = await usersMatchingPin(candidates, pin);
-    if (matches.length === 0) throw new UnauthorizedException('Invalid PIN');
-    if (matches.length > 1) throw new GmailRequiredException();
+    if (matches.length !== 1) throw new UnauthorizedException('Invalid PIN');
     return this.issueTokens(matches[0]);
   }
 

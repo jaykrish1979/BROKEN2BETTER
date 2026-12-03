@@ -14,7 +14,7 @@ export class AuthController {
   @Public()
   @Post('register')
   @ApiOperation({
-    summary: 'Gmail + password + chosen PIN. Jayan and Shinoj stay equal partner super-admins.',
+    summary: 'Gmail as username (nothing is sent) + unique PIN. Password optional. PIN-only login.',
   })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
@@ -30,7 +30,7 @@ export class AuthController {
   @Public()
   @Post('pin-login')
   @ApiOperation({
-    summary: 'Sign in with the member PIN. Send Gmail when the PIN is shared by more than one member.',
+    summary: 'Sign in with the member’s unique PIN. No Gmail or OTP.',
   })
   pinLogin(@Body() dto: PinLoginDto) {
     return this.auth.loginWithPin(dto);

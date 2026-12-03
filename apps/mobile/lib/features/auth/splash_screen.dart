@@ -34,7 +34,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (ok) {
       context.go('/home');
     } else {
-      setState(() => _bioError = 'Biometric not available — use password, or tap continue as stub.');
+      setState(() => _bioError = 'Biometric not available — use your PIN, or tap continue as stub.');
     }
   }
 
@@ -71,7 +71,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     context.read<JaspController>().skipBiometricToLogin();
                     context.go('/login');
                   },
-                  child: const Text('Use password'),
+                  child: const Text('Use PIN'),
                 ),
                 if (_bioError != null) Text(_bioError!, textAlign: TextAlign.center),
               ],

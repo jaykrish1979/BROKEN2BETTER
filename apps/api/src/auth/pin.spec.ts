@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcrypt';
-import { assertPin, usersMatchingPin } from './pin';
+import { assertPin, assertPinAvailable, usersMatchingPin } from './pin';
 
 describe('pin', () => {
   it('accepts 4–8 digits', () => {
@@ -21,5 +21,11 @@ describe('pin', () => {
     ];
     const matches = await usersMatchingPin(users, '2468');
     expect(matches.map((u) => u.id)).toEqual(['a']);
+  });
+
+  it('rejects a PIN already assigned to another member', async () => {
+    const users = [{ pinHash: await bcrypt.hash('2468', 4) }];
+    await expect(assertPinAvailable(users, '2468')).rejects.toThrow('PIN already in use');
+    await expect(assertPinAvailable(users, '1357')).resolves.toBeUndefined();
   });
 });

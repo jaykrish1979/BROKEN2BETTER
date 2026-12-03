@@ -1,9 +1,7 @@
 import * as bcrypt from 'bcrypt';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 export const PIN_PATTERN = /^\d{4,8}$/;
-
-export const GMAIL_REQUIRED_CODE = 'GMAIL_REQUIRED';
 
 export function normalizePin(pin: string): string {
   return pin.trim();
@@ -30,13 +28,12 @@ export async function usersMatchingPin<T extends { pinHash?: string | null }>(
   return matches;
 }
 
-export class GmailRequiredException extends UnauthorizedException {
-  constructor() {
-    super({
-      statusCode: 401,
-      error: 'Unauthorized',
-      message: 'Enter Gmail to continue',
-      code: GMAIL_REQUIRED_CODE,
-    });
+export async function assertPinAvailable<T extends { pinHash?: string | null }>(
+  users: T[],
+  pin: string,
+): Promise<void> {
+  const matches = await usersMatchingPin(users, pin);
+  if (matches.length > 0) {
+    throw new ConflictException('PIN already in use. Choose a different PIN.');
   }
 }
