@@ -30,7 +30,7 @@ class CatalogItem {
       id: json['id'] as String,
       name: json['name'] as String,
       iconName: json['iconName'] as String? ?? json['icon'] as String? ?? 'category',
-      isCustom: json['isCustom'] as bool? ?? false,
+      isCustom: json['isCustom'] == true,
       ownerId: json['ownerId'] as String?,
     );
   }

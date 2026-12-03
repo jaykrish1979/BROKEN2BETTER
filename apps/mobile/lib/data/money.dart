@@ -14,48 +14,47 @@ int parseRupeesToPaise(String raw) {
   return (value * 100).round();
 }
 
-/// Live Nest sends INR as a numeric string (`"5170.00"`), not `amount` paise.
-int inrToPaiseValue(dynamic value) {
-  if (value == null) return 0;
-  if (value is int) return value * 100;
-  if (value is num) return (value * 100).round();
+/// Nest `numeric` columns JSON-encode as strings (`"5170.00"`, `"1.0000"`).
+/// Never throw: null, garbage, and empty all yield null.
+num? asNum(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value;
   if (value is String) {
     final cleaned = value.replaceAll(',', '').replaceAll('₹', '').trim();
-    if (cleaned.isEmpty) return 0;
-    final n = num.tryParse(cleaned);
-    if (n == null) return 0;
-    return (n * 100).round();
+    if (cleaned.isEmpty) return null;
+    return num.tryParse(cleaned);
+  }
+  return num.tryParse('$value');
+}
+
+int? asInt(dynamic value) => asNum(value)?.round();
+
+double? asDouble(dynamic value) => asNum(value)?.toDouble();
+
+/// Live Nest sends INR as a numeric string (`"5170.00"`), not `amount` paise.
+int inrToPaiseValue(dynamic value) {
+  final n = asNum(value);
+  if (n == null) return 0;
+  return (n * 100).round();
+}
+
+int paiseFromJson(
+  Map<String, dynamic> json, {
+  String inrKey = 'amountInr',
+  String paiseKey = 'amountPaise',
+  List<String> extraInrKeys = const ['limitInr', 'amount'],
+  List<String> extraPaiseKeys = const ['shareAmountPaise'],
+}) {
+  for (final key in [paiseKey, ...extraPaiseKeys]) {
+    if (!json.containsKey(key) || json[key] == null) continue;
+    final p = asInt(json[key]);
+    if (p != null) return p;
+  }
+  for (final key in [inrKey, ...extraInrKeys]) {
+    if (!json.containsKey(key) || json[key] == null) continue;
+    return inrToPaiseValue(json[key]);
   }
   return 0;
-}
-
-int paiseFromJson(Map<String, dynamic> json, {String inrKey = 'amountInr', String paiseKey = 'amountPaise'}) {
-  final paise = json[paiseKey];
-  if (paise is int) return paise;
-  if (paise is num) return paise.round();
-  if (json.containsKey(inrKey) && json[inrKey] != null) {
-    return inrToPaiseValue(json[inrKey]);
-  }
-  if (json.containsKey('amount') && json['amount'] != null) {
-    return inrToPaiseValue(json['amount']);
-  }
-  if (paise is String) return inrToPaiseValue(paise);
-  return 0;
-}
-
-int? asInt(dynamic value) {
-  if (value == null) return null;
-  if (value is int) return value;
-  if (value is num) return value.round();
-  if (value is String) return num.tryParse(value.trim())?.round();
-  return null;
-}
-
-double? asDouble(dynamic value) {
-  if (value == null) return null;
-  if (value is num) return value.toDouble();
-  if (value is String) return num.tryParse(value.trim())?.toDouble();
-  return null;
 }
 
 DateTime parseJsonDate(dynamic value, {DateTime? fallback}) {

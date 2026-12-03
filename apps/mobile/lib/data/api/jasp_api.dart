@@ -68,12 +68,12 @@ class JaspApi {
 
   Future<List<UserAccount>> users() async {
     final body = await client.get('/users');
-    return _asList(body).map(UserAccount.fromJson).toList();
+    return _mapRows(body, UserAccount.fromJson);
   }
 
   Future<List<CatalogItem>> categories() async {
     final body = await client.get('/categories');
-    return _asList(body).map(CatalogItem.fromJson).toList();
+    return _mapRows(body, CatalogItem.fromJson);
   }
 
   Future<CatalogItem> createCategory(CatalogItem item) async {
@@ -83,7 +83,7 @@ class JaspApi {
 
   Future<List<CatalogItem>> paymentMethods() async {
     final body = await client.get('/payment-methods');
-    return _asList(body).map(CatalogItem.fromJson).toList();
+    return _mapRows(body, CatalogItem.fromJson);
   }
 
   Future<CatalogItem> createPaymentMethod(CatalogItem item) async {
@@ -107,15 +107,7 @@ class JaspApi {
       'tripId': f.tripId,
       'limit': '100',
     });
-    final out = <Expense>[];
-    for (final row in _asList(body)) {
-      try {
-        out.add(Expense.fromJson(row));
-      } catch (_) {
-        // Skip a malformed row rather than dropping the whole list.
-      }
-    }
-    return out;
+    return _mapRows(body, Expense.fromJson);
   }
 
   Future<Expense> getExpense(String id) async {
@@ -140,7 +132,7 @@ class JaspApi {
 
   Future<List<Trip>> trips() async {
     final body = await client.get('/trips');
-    return _asList(body).map(Trip.fromJson).toList();
+    return _mapRows(body, Trip.fromJson);
   }
 
   Future<Trip> getTrip(String id) async {
@@ -155,7 +147,7 @@ class JaspApi {
 
   Future<List<Settlement>> settlements() async {
     final body = await client.get('/settlements');
-    return _asList(body).map(Settlement.fromJson).toList();
+    return _mapRows(body, Settlement.fromJson);
   }
 
   Future<Settlement> createSettlement(Settlement settlement) async {
@@ -166,7 +158,7 @@ class JaspApi {
 
   Future<List<Budget>> budgets() async {
     final body = await client.get('/budgets');
-    return _asList(body).map(Budget.fromJson).toList();
+    return _mapRows(body, Budget.fromJson);
   }
 
   Future<Budget> upsertBudget(Budget budget) async {
@@ -183,7 +175,7 @@ class JaspApi {
 
   Future<List<AppNotice>> notices() async {
     final body = await client.get('/notifications');
-    return _asList(body).map(AppNotice.fromJson).toList();
+    return _mapRows(body, AppNotice.fromJson);
   }
 
   Future<void> markNoticeRead(String id) async {
@@ -192,7 +184,7 @@ class JaspApi {
 
   Future<List<RecurringTemplate>> recurring() async {
     final body = await client.get('/recurring');
-    return _asList(body).map(RecurringTemplate.fromJson).toList();
+    return _mapRows(body, RecurringTemplate.fromJson);
   }
 
   Future<RecurringTemplate> createRecurring(RecurringTemplate item) async {
@@ -210,7 +202,7 @@ class JaspApi {
     final body = await client.get('/attachments', query: {
       if (unattached) 'unattached': 'true',
     });
-    return _asList(body).map(ReceiptInboxItem.fromJson).toList();
+    return _mapRows(body, ReceiptInboxItem.fromJson);
   }
 
   Future<Map<String, dynamic>> monthlyReport({required int year, required int month}) async {
@@ -236,9 +228,9 @@ class JaspApi {
   Future<List<Settlement>> settleUp() async {
     final body = await client.post('/settlements/settle-up');
     if (body is Map<String, dynamic>) {
-      return _asList(body['items']).map(Settlement.fromJson).toList();
+      return _mapRows(body['items'], Settlement.fromJson);
     }
-    return _asList(body).map(Settlement.fromJson).toList();
+    return _mapRows(body, Settlement.fromJson);
   }
 
   Session _sessionFrom(Map<String, dynamic> body) {
@@ -251,14 +243,30 @@ class JaspApi {
     );
   }
 
+  List<T> _mapRows<T>(dynamic body, T Function(Map<String, dynamic>) parse) {
+    final out = <T>[];
+    for (final row in _asList(body)) {
+      try {
+        out.add(parse(row));
+      } catch (_) {
+        // Skip a malformed row rather than dropping the whole list.
+      }
+    }
+    return out;
+  }
+
   List<Map<String, dynamic>> _asList(dynamic body) {
+    List<dynamic>? raw;
     if (body is List) {
-      return body.cast<Map<String, dynamic>>();
-    }
-    if (body is Map<String, dynamic>) {
+      raw = body;
+    } else if (body is Map) {
       final nested = body['data'] ?? body['items'] ?? body['results'];
-      if (nested is List) return nested.cast<Map<String, dynamic>>();
+      if (nested is List) raw = nested;
     }
-    return const [];
+    if (raw == null) return const [];
+    return [
+      for (final e in raw)
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
   }
 }

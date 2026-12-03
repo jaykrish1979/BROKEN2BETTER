@@ -125,14 +125,15 @@ class ExpenseParticipant {
       };
 
   factory ExpenseParticipant.fromJson(Map<String, dynamic> json) {
-    final sharePaise = json['sharePaise'] is int
-        ? json['sharePaise'] as int
-        : json['shareAmountPaise'] is int
-            ? json['shareAmountPaise'] as int
-            : paiseFromJson(json, inrKey: 'shareAmountInr', paiseKey: 'sharePaise');
     return ExpenseParticipant(
       userId: (json['userId'] ?? json['user_id']) as String,
-      sharePaise: sharePaise,
+      sharePaise: paiseFromJson(
+        json,
+        inrKey: 'shareAmountInr',
+        paiseKey: 'sharePaise',
+        extraInrKeys: const ['amountInr', 'limitInr', 'amount'],
+        extraPaiseKeys: const ['shareAmountPaise', 'exactPaise'],
+      ),
       percent: asDouble(json['percent'] ?? json['percentage']),
       shares: asInt(json['shares']),
       exactPaise: asInt(json['exactPaise']),
@@ -241,9 +242,11 @@ class Expense {
       spentAt: parseJsonDate(occurred),
       notes: json['notes'] as String? ?? json['note'] as String?,
       distanceKm: asDouble(json['distanceKm']),
-      ratePaisePerKm: json['ratePaisePerKm'] is int
-          ? json['ratePaisePerKm'] as int
-          : (json.containsKey('rateInrPerKm') ? inrToPaiseValue(json['rateInrPerKm']) : null),
+      ratePaisePerKm: json.containsKey('ratePaisePerKm') && json['ratePaisePerKm'] != null
+          ? asInt(json['ratePaisePerKm'])
+          : (json.containsKey('rateInrPerKm') && json['rateInrPerKm'] != null
+              ? inrToPaiseValue(json['rateInrPerKm'])
+              : null),
       ownerId: (json['ownerId'] ?? json['paidByUserId']) as String,
       paidByUserId: (json['paidByUserId'] ?? json['ownerId']) as String,
       tripId: json['tripId'] as String?,
@@ -381,14 +384,17 @@ class Budget {
       };
 
   factory Budget.fromJson(Map<String, dynamic> json) {
-    final limitPaise = json['limitPaise'] as int? ??
-        ((json['limitInr'] as num?) != null ? ((json['limitInr'] as num) * 100).round() : 0);
     return Budget(
       id: json['id'] as String,
       categoryId: json['categoryId'] as String?,
-      month: json['month'] as int,
-      year: json['year'] as int,
-      limitPaise: limitPaise,
+      month: asInt(json['month']) ?? 0,
+      year: asInt(json['year']) ?? 0,
+      limitPaise: paiseFromJson(
+        json,
+        inrKey: 'amountInr',
+        paiseKey: 'limitPaise',
+        extraInrKeys: const ['limitInr', 'amount'],
+      ),
       ownerId: json['ownerId'] as String,
       kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
     );
@@ -430,7 +436,7 @@ class AppNotice {
       title: json['title'] as String,
       body: json['body'] as String? ?? '',
       createdAt: DateTime.parse(json['createdAt'] as String),
-      read: json['read'] as bool? ?? json['readAt'] != null,
+      read: json['read'] == true || json['readAt'] != null,
       expenseId: json['expenseId'] as String?,
       kind: json['kind'] as String? ?? 'info',
     );
@@ -557,7 +563,7 @@ class RecurringTemplate {
       paymentMethodId: json['paymentMethodId'] as String? ?? 'pay-upi',
       merchant: json['merchant'] as String?,
       notes: json['notes'] as String? ?? json['note'] as String?,
-      isActive: json['isActive'] as bool? ?? true,
+      isActive: json['isActive'] != false,
     );
   }
 }
@@ -601,7 +607,9 @@ class ReceiptInboxItem {
       createdAt: DateTime.parse(json['createdAt'] as String),
       expenseId: json['expenseId'] as String?,
       merchant: json['merchant'] as String?,
-      amountPaise: json['amountPaise'] as int?,
+      amountPaise: json.containsKey('amountPaise') || json.containsKey('amountInr')
+          ? paiseFromJson(json)
+          : asInt(json['amountPaise']),
       notes: json['notes'] as String?,
     );
   }
@@ -656,8 +664,8 @@ class MonthlyReport {
     return MonthlyReport(
       id: json['id'] as String,
       kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
-      year: json['year'] as int,
-      month: json['month'] as int,
+      year: asInt(json['year']) ?? 0,
+      month: asInt(json['month']) ?? 0,
       status: json['status'] as String? ?? 'open',
       snapshot: Map<String, dynamic>.from(json['snapshot'] as Map? ?? const {}),
       closedAt: json['closedAt'] == null ? null : DateTime.parse(json['closedAt'] as String),

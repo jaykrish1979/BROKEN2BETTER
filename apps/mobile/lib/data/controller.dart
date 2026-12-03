@@ -807,56 +807,60 @@ class JaspController extends ChangeNotifier {
 
   Future<void> _hydrateFromRemote() async {
     if (session?.remote != true) return;
+    List<UserAccount> users = snapshot.users;
+    List<CatalogItem> cats = snapshot.categories;
+    List<CatalogItem> pays = snapshot.paymentMethods;
+    List<Expense> exps = snapshot.expenses;
+    List<Trip> tps = snapshot.trips;
+    List<Settlement> sets = snapshot.settlements;
+    List<Budget> buds = snapshot.budgets;
+    List<AppNotice> notes = snapshot.notices;
+    List<RecurringTemplate> rec = snapshot.recurring;
+    List<ReceiptInboxItem> recpts = snapshot.receipts;
     try {
-      final usersF = api.users();
-      final catsF = api.categories();
-      final paysF = api.paymentMethods();
-      final expsF = api.expenses();
-      final users = await usersF;
-      final cats = await catsF;
-      final pays = await paysF;
-      final exps = await expsF;
-      List<Trip> tps = snapshot.trips;
-      List<Settlement> sets = snapshot.settlements;
-      List<Budget> buds = snapshot.budgets;
-      List<AppNotice> notes = snapshot.notices;
-      List<RecurringTemplate> rec = snapshot.recurring;
-      List<ReceiptInboxItem> recpts = snapshot.receipts;
-      try {
-        tps = await api.trips();
-      } catch (_) {/* optional */}
-      try {
-        sets = await api.settlements();
-      } catch (_) {/* optional */}
-      try {
-        buds = await api.budgets();
-      } catch (_) {/* optional */}
-      try {
-        notes = await api.notices();
-      } catch (_) {/* optional */}
-      try {
-        rec = await api.recurring();
-      } catch (_) {/* optional */}
-      try {
-        recpts = await api.attachments();
-      } catch (_) {/* optional */}
-      snapshot = Snapshot(
-        users: users.isEmpty ? demoUsers : users,
-        categories: cats.isEmpty ? seededCategories : cats,
-        paymentMethods: pays.isEmpty ? seededPaymentMethods : pays,
-        expenses: exps,
-        trips: tps,
-        settlements: sets,
-        budgets: buds,
-        notices: notes,
-        recurring: rec,
-        receipts: recpts,
-        reports: snapshot.reports,
-      );
-      await _persistSnapshot();
-    } catch (_) {
-      // Keep cached snapshot if any. Never insert dummy expenses.
-    }
+      users = await api.users();
+    } catch (_) {/* keep cached */}
+    try {
+      cats = await api.categories();
+    } catch (_) {/* keep cached */}
+    try {
+      pays = await api.paymentMethods();
+    } catch (_) {/* keep cached */}
+    try {
+      exps = await api.expenses();
+    } catch (_) {/* keep cached */}
+    try {
+      tps = await api.trips();
+    } catch (_) {/* optional */}
+    try {
+      sets = await api.settlements();
+    } catch (_) {/* optional */}
+    try {
+      buds = await api.budgets();
+    } catch (_) {/* optional */}
+    try {
+      notes = await api.notices();
+    } catch (_) {/* optional */}
+    try {
+      rec = await api.recurring();
+    } catch (_) {/* optional */}
+    try {
+      recpts = await api.attachments();
+    } catch (_) {/* optional */}
+    snapshot = Snapshot(
+      users: users.isEmpty ? demoUsers : users,
+      categories: cats.isEmpty ? seededCategories : cats,
+      paymentMethods: pays.isEmpty ? seededPaymentMethods : pays,
+      expenses: exps,
+      trips: tps,
+      settlements: sets,
+      budgets: buds,
+      notices: notes,
+      recurring: rec,
+      receipts: recpts,
+      reports: snapshot.reports,
+    );
+    await _persistSnapshot();
   }
 
   Future<void> _refreshBudgetNotices() async {
