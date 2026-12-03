@@ -17,8 +17,9 @@ import { isPartnerSuperAdmin } from '../lib/privacy';
 export function LoginPage() {
   const { login, logout } = useAuth();
   const navigate = useNavigate();
+  const [pin, setPin] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [showGmail, setShowGmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +28,7 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const user = await login(email, password);
+      const user = await login(pin, showGmail ? email : undefined);
       if (!isPartnerSuperAdmin(user)) {
         await logout();
         setError('This console is for Jayan and Shinoj (partner super-admins).');
@@ -35,7 +36,11 @@ export function LoginPage() {
       }
       navigate('/');
     } catch (err) {
-      setError(errorMessage(err));
+      const message = errorMessage(err);
+      if (message.includes('Gmail') || message.includes('GMAIL_REQUIRED')) {
+        setShowGmail(true);
+      }
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -57,7 +62,8 @@ export function LoginPage() {
             JASP Super Admin
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Jayan and Shinoj both have full access. Manage {ROAVAN} shared expenses,
+            Jayan and Shinoj both have full access. Sign in with your PIN. Enter Gmail
+            only if two members share the same PIN. Manage {ROAVAN} shared expenses,
             users, catalogs, and settings. Personal expenses stay private to their owner.
           </Typography>
           {error && (
@@ -67,22 +73,27 @@ export function LoginPage() {
           )}
           <Box component="form" onSubmit={onSubmit} sx={{ display: 'grid', gap: 2 }}>
             <TextField
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="username"
-              helperText="jayan@jasp.local or shinoj@jasp.local"
-            />
-            <TextField
-              label="Password"
+              label="PIN"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
               required
-              autoComplete="current-password"
+              inputProps={{ inputMode: 'numeric', minLength: 4, maxLength: 8, pattern: '\\d{4,8}' }}
+              helperText="4–8 digit PIN you chose at registration"
             />
+            {showGmail && (
+              <TextField
+                label="Gmail"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="username"
+              />
+            )}
+            <Button type="button" onClick={() => setShowGmail((value) => !value)}>
+              {showGmail ? 'Hide Gmail' : 'Need Gmail?'}
+            </Button>
             <Button type="submit" variant="contained" size="large" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>

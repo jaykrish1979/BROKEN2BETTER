@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/controller.dart';
-import '../../data/seed.dart';
+import 'auth_rules.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,14 +15,26 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController(text: jayan.email);
-  final _password = TextEditingController(text: demoPassword);
-  bool _obscure = true;
+  final _pin = TextEditingController();
+  final _email = TextEditingController();
+  bool _showGmail = false;
+  bool _obscurePin = true;
+  bool _loadedLastEmail = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedLastEmail) return;
+    _loadedLastEmail = true;
+    final last = context.read<JaspController>().lastEmail ?? '';
+    _email.text = last;
+    _showGmail = last.isNotEmpty;
+  }
 
   @override
   void dispose() {
+    _pin.dispose();
     _email.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -29,12 +42,15 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_form.currentState!.validate()) return;
     try {
       await context.read<JaspController>().login(
-            email: _email.text.trim(),
-            password: _password.text,
+            pin: _pin.text.trim(),
+            email: _showGmail ? _email.text.trim() : null,
           );
       if (mounted) context.go('/home');
     } catch (e) {
       if (!mounted) return;
+      if (gmailRequiredError(e)) {
+        setState(() => _showGmail = true);
+      }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
@@ -50,45 +66,64 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 24),
             Text('Sign in', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
-            const Text('JWT against Nest /v1/auth/login. Seeded demo: jayan@jasp.local / jasp123.'),
+            const Text(
+              'Use the PIN you chose at registration. Enter Gmail only if two members share the same PIN.',
+            ),
             const SizedBox(height: 24),
             Form(
               key: _form,
               child: Column(
                 children: [
                   TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) => (v == null || !v.contains('@')) ? 'Enter an email' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _obscure,
+                    controller: _pin,
+                    obscureText: _obscurePin,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(8),
+                    ],
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: 'PIN',
                       suffixIcon: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                        onPressed: () => setState(() => _obscurePin = !_obscurePin),
+                        icon: Icon(_obscurePin ? Icons.visibility : Icons.visibility_off),
                       ),
                     ),
-                    validator: (v) => (v == null || v.length < 4) ? 'Too short' : null,
+                    validator: (v) => isValidPin(v ?? '') ? null : 'PIN must be 4–8 digits',
+                    onFieldSubmitted: (_) => _submit(),
                   ),
+                  if (_showGmail) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Gmail'),
+                      validator: (v) {
+                        if (!_showGmail) return null;
+                        final value = v?.trim() ?? '';
+                        if (value.isEmpty) return 'Enter Gmail to continue';
+                        return null;
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => context.push('/forgot-password'),
-                child: const Text('Forgot password'),
+                onPressed: () => setState(() => _showGmail = !_showGmail),
+                child: Text(_showGmail ? 'Hide Gmail' : 'Need Gmail?'),
               ),
             ),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: busy ? null : _submit,
-              child: busy ? const CircularProgressIndicator() : const Text('Continue'),
+              child: busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Continue'),
             ),
             const SizedBox(height: 12),
             OutlinedButton(

@@ -15,7 +15,7 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 
 | table | purpose |
 | --- | --- |
-| `users` | Email + BCrypt `password_hash`, optional `google_sub`. Stable UUIDs for Jayan/Shinoj. |
+| `users` | Gmail + BCrypt `password_hash` + BCrypt `pin_hash`, optional `google_sub`. Stable UUIDs for Jayan/Shinoj. |
 | `profiles` | Locale `en-IN`, currency `INR`, theme, timezone `Asia/Calcutta`. |
 | `refresh_tokens` | SHA-256 of refresh token, expiry, revoke. |
 | `categories` | System catalog + per-user custom. |
@@ -34,10 +34,12 @@ cd apps/api && cp .env.example .env && npm install && npm run migration:run && n
 
 ### Phase 1 users
 
-| id | email | password (after seed) |
-| --- | --- | --- |
-| `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | `SEED_PASSWORD` (default `JaspPhase1!`) |
-| `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | same |
+| id | email | password (after seed) | PIN (after seed) |
+| --- | --- | --- | --- |
+| `11111111-1111-4111-8111-111111111111` | jayan@jasp.local | `SEED_PASSWORD` (default `JaspPhase1!`) | `SEED_JAYAN_PIN` (default `2468`) |
+| `22222222-2222-4222-8222-222222222222` | shinoj@jasp.local | same | `SEED_SHINOJ_PIN` (default `1357`) |
+
+New members register with a Gmail address, a password, and a PIN they choose. App login is `POST /v1/auth/pin-login` (PIN; Gmail only if the PIN is shared). Dummy expenses are **not** seeded unless `FORCE_DEMO_SEED=1`.
 
 ## Super-admin
 

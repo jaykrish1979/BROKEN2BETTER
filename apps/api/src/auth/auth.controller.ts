@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../common/public.decorator';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
-import { GoogleSignInDto, LoginDto, LogoutDto, RefreshDto, RegisterDto } from './dto/auth.dto';
+import { GoogleSignInDto, LoginDto, LogoutDto, PinLoginDto, RefreshDto, RegisterDto } from './dto/auth.dto';
 import { AuthUser } from './auth.types';
 
 @ApiTags('auth')
@@ -13,16 +13,27 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Email + password register (BCrypt). Phase 1 already seeds Jayan/Shinoj.' })
+  @ApiOperation({
+    summary: 'Gmail + password + chosen PIN. Jayan and Shinoj stay equal partner super-admins.',
+  })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
 
   @Public()
   @Post('login')
-  @ApiOperation({ summary: 'Email + password login; returns access + refresh JWT' })
+  @ApiOperation({ summary: 'Email + password login (PWA / recovery); returns access + refresh JWT' })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Public()
+  @Post('pin-login')
+  @ApiOperation({
+    summary: 'Sign in with the member PIN. Send Gmail when the PIN is shared by more than one member.',
+  })
+  pinLogin(@Body() dto: PinLoginDto) {
+    return this.auth.loginWithPin(dto);
   }
 
   @Public()

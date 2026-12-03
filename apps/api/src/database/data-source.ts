@@ -4,6 +4,7 @@ import { ALL_ENTITIES } from './entities';
 import { CreateAttachmentsAndOcr1733050000000 } from './migrations/1733050000000-CreateAttachmentsAndOcr';
 import { JaspCore1733060000000 } from './migrations/1733060000000-JaspCore';
 import { ProductGaps1733070000000 } from './migrations/1733070000000-ProductGaps';
+import { UserPin1733080000000 } from './migrations/1733080000000-UserPin';
 
 export default new DataSource({
   type: 'postgres',
@@ -17,6 +18,7 @@ export default new DataSource({
     CreateAttachmentsAndOcr1733050000000,
     JaspCore1733060000000,
     ProductGaps1733070000000,
+    UserPin1733080000000,
   ],
   synchronize: false,
 });

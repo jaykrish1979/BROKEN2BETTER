@@ -6,12 +6,23 @@ import 'package:jasp_mobile/data/controller.dart';
 import 'package:jasp_mobile/data/models.dart';
 import 'package:jasp_mobile/data/seed.dart';
 import 'package:jasp_mobile/data/store.dart';
+import 'package:jasp_mobile/features/auth/auth_rules.dart';
 
 class _OfflineClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     throw const SocketException('offline');
   }
+}
+
+Future<JaspController> _app({bool seedExpenses = false}) async {
+  final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+  await app.bootstrap();
+  await app.login(pin: jayanPin);
+  if (seedExpenses) {
+    app.snapshot = demoSnapshot(now: DateTime.now());
+  }
+  return app;
 }
 
 void main() {
@@ -24,13 +35,23 @@ void main() {
     );
   });
 
-  test('local login seeds demo snapshot and filters personal vs shared', () async {
-    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
-    await app.bootstrap();
-    await app.login(email: jayan.email, password: demoPassword);
+  test('gmail and PIN rules', () {
+    expect(isGmailAddress('jayan.raghavan@gmail.com'), isTrue);
+    expect(isGmailAddress('jayan@jasp.local'), isFalse);
+    expect(isValidPin('2468'), isTrue);
+    expect(isValidPin('12'), isFalse);
+  });
+
+  test('PIN login does not insert dummy expenses', () async {
+    final app = await _app();
     expect(app.session?.user.id, jayan.id);
     expect(app.usingRemote, isFalse);
-    expect(app.expenses, isNotEmpty);
+    expect(app.expenses, isEmpty);
+  });
+
+  test('local login filters personal vs shared when expenses exist', () async {
+    final app = await _app(seedExpenses: true);
+    expect(app.session?.user.id, jayan.id);
 
     final personal = app.visibleExpenses(const ExpenseFilters(kind: ExpenseKind.personal));
     expect(personal.every((e) => e.kind == ExpenseKind.personal && e.ownerId == jayan.id), isTrue);
@@ -49,9 +70,7 @@ void main() {
   });
 
   test('search and necessity filters', () async {
-    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
-    await app.bootstrap();
-    await app.login(email: jayan.email, password: demoPassword);
+    final app = await _app(seedExpenses: true);
     final fuel = app.visibleExpenses(const ExpenseFilters(query: 'indian oil'));
     expect(fuel, isNotEmpty);
     final luxury = app.visibleExpenses(const ExpenseFilters(necessity: Necessity.luxury));
@@ -59,9 +78,7 @@ void main() {
   });
 
   test('date range and payment filters', () async {
-    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
-    await app.bootstrap();
-    await app.login(email: jayan.email, password: demoPassword);
+    final app = await _app(seedExpenses: true);
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
     final ranged = app.visibleExpenses(ExpenseFilters(from: monthStart, to: now));
@@ -71,9 +88,7 @@ void main() {
   });
 
   test('mileage km × rate and closeable monthly report', () async {
-    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
-    await app.bootstrap();
-    await app.login(email: jayan.email, password: demoPassword);
+    final app = await _app();
     final saved = await app.saveExpense(
       Expense(
         id: app.newId(),
@@ -103,20 +118,36 @@ void main() {
   });
 
   test('settle up clears Roavan nets', () async {
-    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
-    await app.bootstrap();
-    await app.login(email: jayan.email, password: demoPassword);
+    final app = await _app(seedExpenses: true);
     expect(app.nets().values.any((v) => v != 0), isTrue);
     await app.settleUp();
     expect(app.nets().values.every((v) => v == 0), isTrue);
   });
 
-  test('wrong password fails', () async {
+  test('wrong PIN fails', () async {
     final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await app.bootstrap();
     expect(
-      () => app.login(email: jayan.email, password: 'nope'),
+      () => app.login(pin: '0000'),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('shared PIN requires Gmail', () async {
+    final app = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+    await app.bootstrap();
+    await app.register(
+      email: 'shinoj.partner@gmail.com',
+      password: 'JaspPhase1!',
+      displayName: 'Shinoj',
+      pin: jayanPin,
+    );
+    await app.logout();
+    expect(
+      () => app.login(pin: jayanPin),
+      throwsA(predicate<Object>((e) => gmailRequiredError(e))),
+    );
+    await app.login(pin: jayanPin, email: jayan.email);
+    expect(app.session?.user.id, jayan.id);
   });
 }

@@ -17,7 +17,7 @@ class _OfflineClient extends http.BaseClient {
 }
 
 void main() {
-  testWidgets('login then dashboard shows this month, personal vs Roavan', (tester) async {
+  testWidgets('PIN login then dashboard shows this month, personal vs Roavan', (tester) async {
     final controller = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
     await controller.bootstrap();
     await tester.pumpWidget(
@@ -29,6 +29,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, jayanPin);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -57,5 +58,32 @@ void main() {
     expect(find.text('Analytics'), findsOneWidget);
     expect(find.text('Monthly reports'), findsOneWidget);
     expect(find.text('Receipts inbox'), findsOneWidget);
+  });
+
+  testWidgets('registration asks for Gmail, password, and a chosen PIN', (tester) async {
+    final controller = JaspController(store: MemoryStore(), httpClient: _OfflineClient());
+    await controller.bootstrap();
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: controller,
+        child: const JaspApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Register'), findsWidgets);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Jayan');
+    await tester.enterText(fields.at(1), 'jayan.raghavan@gmail.com');
+    await tester.enterText(fields.at(2), 'JaspPhase1!');
+    await tester.enterText(fields.at(3), '8642');
+    await tester.enterText(fields.at(4), '8642');
+    await tester.tap(find.text('Create account').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, Jayan'), findsOneWidget);
+    expect(controller.expenses, isEmpty);
   });
 }

@@ -2,7 +2,7 @@
 
 Material 3 Flutter client for **Joint And Shared Payments**. Extends the OCR slice (on-device ML Kit) with the full Phase 1 screen set and a Nest `/v1` JWT client.
 
-Personal expenses stay owner-private. Shared expenses, splits, and settlements are visible to participants. Currency is **INR**. Seeded users: **Jayan** (`jayan@jasp.local`) and **Shinoj** (`shinoj@jasp.local`). Demo password when the API is down: `jasp123`.
+Personal expenses stay owner-private. Shared expenses, splits, and settlements are visible to participants. Currency is **INR**. Each member registers with **Gmail**, a password, and a PIN they choose. Sign in with that PIN (Gmail only if two people share a PIN). Jayan and Shinoj are equal. Seeded PINs when the API is down: Jayan `2468`, Shinoj `1357`. No dummy expenses are inserted.
 
 ## Screens
 
@@ -15,7 +15,7 @@ Dark / light / system. Split methods: equal, exact amounts, percentage, shares. 
 Needs the Flutter SDK and an Android device or emulator **with Google Play** (ML Kit unbundled Latin model).
 
 ```bash
-# API (optional — the app falls back to on-device demo data)
+# API (optional — PIN login still works offline, without dummy expenses)
 docker compose up -d postgres
 cd apps/api && cp .env.example .env && npm install && npm run start:dev
 
@@ -35,7 +35,7 @@ flutter run
 
 Default API: `https://jasp.roavan.in/v1` (overridable in Settings). Local Nest: emulator `http://10.0.2.2:3000/v1`, physical device `http://<lan-ip>:3000/v1`.
 
-Login tries `POST /v1/auth/login` (JWT + refresh). If that route is not up yet, seeded emails + `jasp123` open **local demo mode**. `Authorization: Bearer` and `X-User-Id` are both sent so the OCR attachment routes from PR #1 keep working.
+Login tries `POST /v1/auth/pin-login` (JWT + refresh). If that route is not up yet, the partner PINs open **local mode with no dummy expenses**. `Authorization: Bearer` and `X-User-Id` are both sent so the OCR attachment routes from PR #1 keep working.
 
 Biometric unlock is a Settings flag. When the device has no hardware, unlock is treated as confirmed (stub).
 

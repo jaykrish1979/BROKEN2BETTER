@@ -3,6 +3,8 @@ import 'models.dart';
 import 'split.dart';
 
 const demoPassword = 'jasp123';
+const jayanPin = '2468';
+const shinojPin = '1357';
 
 const jayan = UserAccount(
   id: '11111111-1111-4111-8111-111111111111',

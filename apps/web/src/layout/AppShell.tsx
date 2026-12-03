@@ -4,7 +4,6 @@ import Brightness7 from '@mui/icons-material/Brightness7';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
 import CreditCardOutlined from '@mui/icons-material/CreditCardOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
-import FlightTakeoffOutlined from '@mui/icons-material/FlightTakeoffOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
@@ -34,7 +33,6 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: <DashboardOutlined /> },
   { to: '/expenses', label: `${ROAVAN} expenses`, icon: <ReceiptLongOutlined /> },
   { to: '/settlements', label: 'Settlements', icon: <PaymentsOutlined /> },
-  { to: '/trips', label: 'Trips', icon: <FlightTakeoffOutlined /> },
   { to: '/users', label: 'Users', icon: <PeopleOutlined /> },
   { to: '/categories', label: 'Categories', icon: <CategoryOutlined /> },
   { to: '/payment-methods', label: 'Payment methods', icon: <CreditCardOutlined /> },

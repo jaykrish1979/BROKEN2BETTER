@@ -17,6 +17,8 @@ import 'store.dart';
 const _kSession = 'jasp.session';
 const _kSnapshot = 'jasp.snapshot';
 const _kSettings = 'jasp.settings';
+const _kLastEmail = 'jasp.lastEmail';
+const _kLocalMembers = 'jasp.localMembers';
 
 class JaspController extends ChangeNotifier {
   JaspController({
@@ -68,6 +70,7 @@ class JaspController extends ChangeNotifier {
   UserAccount? get me => session?.user;
   bool get isLoggedIn => session != null;
   bool get usingRemote => session?.remote == true;
+  String? lastEmail;
 
   List<UserAccount> get users => snapshot.users;
   List<CatalogItem> get categories => snapshot.categories;
@@ -87,6 +90,7 @@ class JaspController extends ChangeNotifier {
     booting = true;
     notifyListeners();
     settings = AppSettings.fromJson(_store.getJson(_kSettings) ?? settings.toJson());
+    lastEmail = _store.getJson(_kLastEmail)?['email'] as String?;
     _applyBaseUrl(settings.apiBaseUrl);
     final cached = _store.getJson(_kSnapshot);
     if (cached != null) {
@@ -123,23 +127,28 @@ class JaspController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login({required String email, required String password}) async {
+  Future<void> login({required String pin, String? email}) async {
     busy = true;
     lastError = null;
     notifyListeners();
     try {
       try {
-        session = await api.login(email: email, password: password);
+        session = await api.loginWithPin(pin: pin, email: email);
+      } on ApiException catch (e) {
+        if (e.statusCode == 401 &&
+            (e.body.contains('GMAIL_REQUIRED') || e.body.contains('Enter Gmail to continue'))) {
+          rethrow;
+        }
+        session = _localPinLogin(pin, email);
       } catch (_) {
-        session = _localLogin(email, password);
+        session = _localPinLogin(pin, email);
       }
+      lastEmail = session!.user.email;
+      await _store.setJson(_kLastEmail, {'email': lastEmail});
       _bindIdentity();
       await _persistSession();
       if (session!.remote) {
         await _hydrateFromRemote();
-      } else if (_store.getJson(_kSnapshot) == null) {
-        snapshot = demoSnapshot(now: _clock());
-        await _persistSnapshot();
       }
     } catch (e) {
       lastError = e.toString();
@@ -154,6 +163,7 @@ class JaspController extends ChangeNotifier {
     required String email,
     required String password,
     required String displayName,
+    required String pin,
   }) async {
     busy = true;
     lastError = null;
@@ -164,23 +174,16 @@ class JaspController extends ChangeNotifier {
           email: email,
           password: password,
           displayName: displayName,
+          pin: pin,
         );
+      } on ApiException catch (e) {
+        if (e.statusCode != 0) rethrow;
+        await _registerLocal(email: email, displayName: displayName, pin: pin);
       } catch (_) {
-        final user = UserAccount(id: _uuid.v4(), email: email, displayName: displayName);
-        snapshot = Snapshot(
-          users: [...snapshot.users, user],
-          categories: snapshot.categories.isEmpty ? seededCategories : snapshot.categories,
-          paymentMethods:
-              snapshot.paymentMethods.isEmpty ? seededPaymentMethods : snapshot.paymentMethods,
-          expenses: snapshot.expenses,
-          trips: snapshot.trips,
-          settlements: snapshot.settlements,
-          budgets: snapshot.budgets,
-          notices: snapshot.notices,
-        );
-        session = Session(user: user, remote: false);
-        await _persistSnapshot();
+        await _registerLocal(email: email, displayName: displayName, pin: pin);
       }
+      lastEmail = session!.user.email;
+      await _store.setJson(_kLastEmail, {'email': lastEmail});
       _bindIdentity();
       await _persistSession();
       if (session!.remote) await _hydrateFromRemote();
@@ -198,7 +201,7 @@ class JaspController extends ChangeNotifier {
       await api.forgotPassword(email);
       return 'If an account exists, a reset email is on the way.';
     } on ApiException {
-      return 'Reset is stubbed locally. Use $demoPassword for seeded users.';
+      return 'Reset is stubbed locally. Sign in with your PIN, or register again with Gmail.';
     }
   }
 
@@ -704,15 +707,81 @@ class JaspController extends ChangeNotifier {
     return saved;
   }
 
-  Session _localLogin(String email, String password) {
-    final match = demoUsers.cast<UserAccount?>().firstWhere(
-          (u) => u!.email.toLowerCase() == email.toLowerCase(),
-          orElse: () => null,
-        );
-    if (match == null || password != demoPassword) {
-      throw ApiException(401, 'Invalid email or password');
+  Session _localPinLogin(String pin, String? email) {
+    final matches = <UserAccount>[];
+    final seen = <String>{};
+    void add(UserAccount user) {
+      if (seen.add(user.email.toLowerCase())) matches.add(user);
     }
-    return Session(user: match, remote: false);
+
+    for (final member in _localMembers()) {
+      if (member['pin'] == pin) {
+        add(
+          UserAccount(
+            id: member['id'] as String,
+            email: member['email'] as String,
+            displayName: member['displayName'] as String,
+          ),
+        );
+      }
+    }
+    if (pin == jayanPin) add(jayan);
+    if (pin == shinojPin) add(shinoj);
+
+    if (email != null && email.trim().isNotEmpty) {
+      final needle = email.trim().toLowerCase();
+      final named = matches.where((u) => u.email.toLowerCase() == needle).toList();
+      if (named.isEmpty) throw ApiException(401, 'Invalid PIN');
+      return Session(user: named.first, remote: false);
+    }
+    if (matches.isEmpty) throw ApiException(401, 'Invalid PIN');
+    if (matches.length > 1) {
+      throw ApiException(401, '{"message":"Enter Gmail to continue","code":"GMAIL_REQUIRED"}');
+    }
+    return Session(user: matches.first, remote: false);
+  }
+
+  List<Map<String, dynamic>> _localMembers() {
+    final raw = _store.getJson(_kLocalMembers);
+    final list = raw?['members'];
+    if (list is! List) return const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> _registerLocal({
+    required String email,
+    required String displayName,
+    required String pin,
+  }) async {
+    final user = UserAccount(id: _uuid.v4(), email: email, displayName: displayName);
+    await _rememberLocalMember(user, pin);
+    final existing = snapshot.users.where((u) => u.email.toLowerCase() != email.toLowerCase());
+    snapshot = Snapshot(
+      users: [...existing, user],
+      categories: snapshot.categories.isEmpty ? seededCategories : snapshot.categories,
+      paymentMethods:
+          snapshot.paymentMethods.isEmpty ? seededPaymentMethods : snapshot.paymentMethods,
+      expenses: snapshot.expenses,
+      trips: snapshot.trips,
+      settlements: snapshot.settlements,
+      budgets: snapshot.budgets,
+      notices: snapshot.notices,
+    );
+    session = Session(user: user, remote: false);
+    await _persistSnapshot();
+  }
+
+  Future<void> _rememberLocalMember(UserAccount user, String pin) async {
+    final next = [
+      ..._localMembers().where((m) => (m['email'] as String?)?.toLowerCase() != user.email.toLowerCase()),
+      {
+        'id': user.id,
+        'email': user.email,
+        'displayName': user.displayName,
+        'pin': pin,
+      },
+    ];
+    await _store.setJson(_kLocalMembers, {'members': next});
   }
 
   Future<bool> _refreshIfPossible() async {
@@ -767,10 +836,7 @@ class JaspController extends ChangeNotifier {
       );
       await _persistSnapshot();
     } on ApiException {
-      if (_store.getJson(_kSnapshot) == null) {
-        snapshot = demoSnapshot(now: _clock());
-        await _persistSnapshot();
-      }
+      // Keep cached snapshot if any. Never insert dummy expenses.
     }
   }
 
