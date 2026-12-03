@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/controller.dart';
 import '../../data/defaults.dart';
 import '../../data/models.dart';
+import '../../ui/logout_button.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -35,6 +36,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Account', style: Theme.of(context).textTheme.titleMedium),
+          Text(app.me?.displayName ?? '', style: Theme.of(context).textTheme.titleLarge),
+          if ((app.me?.email ?? '').isNotEmpty) Text(app.me!.email),
+          const LogoutButton(),
+          const SizedBox(height: 24),
           Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           SegmentedButton<ThemeChoice>(

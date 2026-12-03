@@ -19,6 +19,7 @@ class ReceiptsInboxScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Receipts inbox')),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-receipts',
         onPressed: () => _scan(context),
         icon: const Icon(Icons.document_scanner_outlined),
         label: const Text('Scan'),

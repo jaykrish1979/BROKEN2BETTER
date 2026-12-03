@@ -44,13 +44,17 @@ class DashboardScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-home',
         onPressed: () => context.push('/expenses/add'),
         icon: const Icon(Icons.add),
         label: const Text('Add'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: () => context.read<JaspController>().refreshFromRemote(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 96),
+          children: [
           ModeBanner(remote: app.usingRemote),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -206,6 +210,7 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

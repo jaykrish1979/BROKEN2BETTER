@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/controller.dart';
+import '../../ui/logout_button.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -39,13 +40,9 @@ class ProfileScreen extends StatelessWidget {
             title: const Text('Settings'),
             onTap: () => context.push('/settings'),
           ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Log out'),
-            onTap: () async {
-              await app.logout();
-              if (context.mounted) context.go('/login');
-            },
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: LogoutButton(),
           ),
         ],
       ),

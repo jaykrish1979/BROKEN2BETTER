@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -155,4 +156,64 @@ void main() {
     await app.login(pin: jayanPin);
     expect(app.session?.user.id, jayan.id);
   });
+
+  test('pull-to-refresh refetches expenses from jasp.roavan.in', () async {
+    final httpClient = _LiveClient();
+    final app = JaspController(store: MemoryStore(), httpClient: httpClient);
+    await app.bootstrap();
+    await app.login(pin: jayanPin);
+    expect(app.usingRemote, isTrue);
+    expect(app.expenses, isNotEmpty);
+    expect(app.expenses.first.title, 'Live tiffin');
+    expect(app.visibleExpenses().every((e) => e.kind != ExpenseKind.personal || e.ownerId == jayan.id), isTrue);
+
+    httpClient.expenseTitle = 'After refresh';
+    await app.refreshFromRemote();
+    expect(app.expenses.single.title, 'After refresh');
+    expect(
+      httpClient.gets.where((u) => u.host == 'jasp.roavan.in' && u.path.endsWith('/expenses')),
+      isNotEmpty,
+    );
+  });
+}
+
+class _LiveClient extends http.BaseClient {
+  String expenseTitle = 'Live tiffin';
+  final gets = <Uri>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    gets.add(request.url);
+    final path = request.url.path;
+    Object payload = <dynamic>[];
+    if (path.endsWith('/auth/pin-login')) {
+      payload = {
+        'accessToken': 'tok',
+        'refreshToken': 'ref',
+        'user': jayan.toJson(),
+      };
+    } else if (path.endsWith('/expenses')) {
+      payload = [
+        {
+          'id': 'exp-live',
+          'title': expenseTitle,
+          'amountInr': 120,
+          'visibility': 'personal',
+          'ownerId': jayan.id,
+          'paidByUserId': jayan.id,
+          'occurredOn': '2026-12-03',
+          'createdAt': '2026-12-03T00:00:00.000Z',
+          'participants': [
+            {'userId': jayan.id, 'sharePaise': 12000},
+          ],
+        },
+      ];
+    }
+    final bytes = utf8.encode(jsonEncode(payload));
+    return http.StreamedResponse(
+      Stream<List<int>>.fromIterable([bytes]),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  }
 }

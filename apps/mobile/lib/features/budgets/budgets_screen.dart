@@ -21,6 +21,7 @@ class BudgetsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text('Budgets · ${now.month}/${now.year}')),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-budgets',
         onPressed: () => _edit(context),
         child: const Icon(Icons.add),
       ),

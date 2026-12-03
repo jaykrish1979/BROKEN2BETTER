@@ -87,7 +87,7 @@ class ApiClient {
   Future<dynamic> _send(Future<http.Response> Function() run, {bool retried = false}) async {
     late http.Response res;
     try {
-      res = await run().timeout(const Duration(seconds: 3));
+      res = await run().timeout(const Duration(seconds: 15));
     } on SocketException catch (e) {
       throw ApiException(0, 'offline: $e');
     } on HttpException catch (e) {

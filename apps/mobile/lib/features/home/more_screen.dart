@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/controller.dart';
+import '../../ui/logout_button.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -15,6 +16,19 @@ class MoreScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Profile'),
+            subtitle: Text(app.me?.email ?? ''),
+            onTap: () => context.push('/profile'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Settings'),
+            onTap: () => context.push('/settings'),
+          ),
+          const LogoutButton(compact: true),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.savings_outlined),
             title: const Text('Budgets'),
@@ -60,17 +74,6 @@ class MoreScreen extends StatelessWidget {
             ),
             title: const Text('Notifications'),
             onTap: () => context.push('/notifications'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Profile'),
-            subtitle: Text(app.me?.email ?? ''),
-            onTap: () => context.push('/profile'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('Settings'),
-            onTap: () => context.push('/settings'),
           ),
         ],
       ),

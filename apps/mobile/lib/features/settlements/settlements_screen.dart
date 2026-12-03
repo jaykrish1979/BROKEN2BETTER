@@ -16,6 +16,7 @@ class SettlementsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Roavan settlements')),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-settlements',
         onPressed: () => _record(context),
         icon: const Icon(Icons.add),
         label: const Text('Record'),

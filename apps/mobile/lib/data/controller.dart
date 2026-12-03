@@ -795,17 +795,30 @@ class JaspController extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshFromRemote() async {
+    await _hydrateFromRemote();
+    notifyListeners();
+  }
+
   Future<void> _hydrateFromRemote() async {
     if (session?.remote != true) return;
     try {
-      final users = await api.users();
-      final cats = await api.categories();
-      final pays = await api.paymentMethods();
-      final exps = await api.expenses();
-      final tps = await api.trips();
-      final sets = await api.settlements();
-      final buds = await api.budgets();
-      final notes = await api.notices();
+      final usersF = api.users();
+      final catsF = api.categories();
+      final paysF = api.paymentMethods();
+      final expsF = api.expenses();
+      final tpsF = api.trips();
+      final setsF = api.settlements();
+      final budsF = api.budgets();
+      final notesF = api.notices();
+      final users = await usersF;
+      final cats = await catsF;
+      final pays = await paysF;
+      final exps = await expsF;
+      final tps = await tpsF;
+      final sets = await setsF;
+      final buds = await budsF;
+      final notes = await notesF;
       List<RecurringTemplate> rec = const [];
       List<ReceiptInboxItem> recpts = const [];
       try {

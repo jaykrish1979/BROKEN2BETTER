@@ -67,6 +67,7 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-expenses',
         onPressed: () => context.push('/expenses/add', extra: widget.sharedOnly ? {'kind': 'shared'} : null),
         child: const Icon(Icons.add),
       ),
@@ -157,23 +158,33 @@ class _ExpenseListScreenState extends State<ExpenseListScreen> {
             ),
           ),
           Expanded(
-            child: items.isEmpty
-                ? const EmptyState(icon: Icons.search_off, title: 'Nothing matches')
-                : ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, i) {
-                      final e = items[i];
-                      return ListTile(
-                        leading: CircleAvatar(child: Icon(catalogIcon(app.categoryById(e.categoryId).iconName))),
-                        title: Text(e.title),
-                        subtitle: Text(
-                          '${app.categoryById(e.categoryId).name} · ${kindLabel(e.kind)} · ${app.paymentById(e.paymentMethodId).name} · ${ymd(e.spentAt)}',
-                        ),
-                        trailing: MoneyText(e.amountPaise),
-                        onTap: () => context.push('/expenses/${e.id}'),
-                      );
-                    },
-                  ),
+            child: RefreshIndicator(
+              onRefresh: () => context.read<JaspController>().refreshFromRemote(),
+              child: items.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 80),
+                        EmptyState(icon: Icons.search_off, title: 'Nothing matches'),
+                      ],
+                    )
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: items.length,
+                      itemBuilder: (context, i) {
+                        final e = items[i];
+                        return ListTile(
+                          leading: CircleAvatar(child: Icon(catalogIcon(app.categoryById(e.categoryId).iconName))),
+                          title: Text(e.title),
+                          subtitle: Text(
+                            '${app.categoryById(e.categoryId).name} · ${kindLabel(e.kind)} · ${app.paymentById(e.paymentMethodId).name} · ${ymd(e.spentAt)}',
+                          ),
+                          trailing: MoneyText(e.amountPaise),
+                          onTap: () => context.push('/expenses/${e.id}'),
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),

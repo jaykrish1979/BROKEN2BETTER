@@ -24,13 +24,17 @@ class RoavanScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Roavan')),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-roavan',
         onPressed: () => context.push('/expenses/add', extra: {'kind': 'shared'}),
         icon: const Icon(Icons.add),
         label: const Text('Add Roavan'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: () => context.read<JaspController>().refreshFromRemote(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 96),
+          children: [
           ModeBanner(remote: app.usingRemote),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -157,6 +161,7 @@ class RoavanScreen extends StatelessWidget {
               ),
             ),
         ],
+        ),
       ),
     );
   }
