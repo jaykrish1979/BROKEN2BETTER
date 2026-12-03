@@ -1,5 +1,6 @@
 import 'catalogs.dart';
 import 'defaults.dart';
+import 'money.dart';
 export 'defaults.dart';
 
 enum ExpenseKind { personal, shared }
@@ -124,12 +125,17 @@ class ExpenseParticipant {
       };
 
   factory ExpenseParticipant.fromJson(Map<String, dynamic> json) {
+    final sharePaise = json['sharePaise'] is int
+        ? json['sharePaise'] as int
+        : json['shareAmountPaise'] is int
+            ? json['shareAmountPaise'] as int
+            : paiseFromJson(json, inrKey: 'shareAmountInr', paiseKey: 'sharePaise');
     return ExpenseParticipant(
       userId: (json['userId'] ?? json['user_id']) as String,
-      sharePaise: (json['sharePaise'] ?? json['shareAmountPaise'] ?? 0) as int,
-      percent: (json['percent'] as num?)?.toDouble(),
-      shares: json['shares'] as int?,
-      exactPaise: json['exactPaise'] as int?,
+      sharePaise: sharePaise,
+      percent: asDouble(json['percent'] ?? json['percentage']),
+      shares: asInt(json['shares']),
+      exactPaise: asInt(json['exactPaise']),
     );
   }
 
@@ -215,33 +221,39 @@ class Expense {
       };
 
   factory Expense.fromJson(Map<String, dynamic> json) {
-    final amountPaise = json['amountPaise'] as int? ??
-        ((json['amountInr'] as num?) != null ? ((json['amountInr'] as num) * 100).round() : 0);
+    final amountPaise = paiseFromJson(json);
+    final titleRaw = (json['title'] as String?)?.trim();
+    final merchant = (json['merchant'] as String?)?.trim();
+    final title = (titleRaw != null && titleRaw.isNotEmpty)
+        ? titleRaw
+        : (merchant != null && merchant.isNotEmpty ? merchant : 'Expense');
+    final occurred = json['spentAt'] ?? json['occurredOn'] ?? json['date'] ?? json['createdAt'];
+    final created = json['createdAt'] ?? json['spentAt'] ?? json['occurredOn'] ?? json['date'];
     return Expense(
       id: json['id'] as String,
-      title: json['title'] as String? ?? json['merchant'] as String? ?? 'Expense',
-      merchant: json['merchant'] as String?,
+      title: title,
+      merchant: merchant,
       amountPaise: amountPaise,
       kind: expenseKindFrom(json['kind'] as String? ?? json['visibility'] as String?),
       necessity: necessityFrom(json['necessity'] as String?),
       categoryId: json['categoryId'] as String? ?? 'cat-other',
       paymentMethodId: json['paymentMethodId'] as String? ?? 'pay-upi',
-      spentAt: DateTime.parse(
-        json['spentAt'] as String? ?? json['occurredOn'] as String? ?? json['createdAt'] as String,
-      ),
+      spentAt: parseJsonDate(occurred),
       notes: json['notes'] as String? ?? json['note'] as String?,
-      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-      ratePaisePerKm: json['ratePaisePerKm'] as int? ??
-          ((json['rateInrPerKm'] as num?) != null ? ((json['rateInrPerKm'] as num) * 100).round() : null),
-      ownerId: json['ownerId'] as String,
-      paidByUserId: json['paidByUserId'] as String? ?? json['ownerId'] as String,
+      distanceKm: asDouble(json['distanceKm']),
+      ratePaisePerKm: json['ratePaisePerKm'] is int
+          ? json['ratePaisePerKm'] as int
+          : (json.containsKey('rateInrPerKm') ? inrToPaiseValue(json['rateInrPerKm']) : null),
+      ownerId: (json['ownerId'] ?? json['paidByUserId']) as String,
+      paidByUserId: (json['paidByUserId'] ?? json['ownerId']) as String,
       tripId: json['tripId'] as String?,
       attachmentId: json['attachmentId'] as String?,
       splitMethod: splitMethodFrom(json['splitMethod'] as String?),
       participants: ((json['participants'] as List?) ?? const [])
-          .map((e) => ExpenseParticipant.fromJson(e as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((e) => ExpenseParticipant.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
-      createdAt: DateTime.parse(json['createdAt'] as String? ?? json['spentAt'] as String),
+      createdAt: parseJsonDate(created),
     );
   }
 }
@@ -322,8 +334,7 @@ class Settlement {
       };
 
   factory Settlement.fromJson(Map<String, dynamic> json) {
-    final amountPaise = json['amountPaise'] as int? ??
-        ((json['amountInr'] as num?) != null ? ((json['amountInr'] as num) * 100).round() : 0);
+    final amountPaise = paiseFromJson(json);
     return Settlement(
       id: json['id'] as String,
       fromUserId: json['fromUserId'] as String,
@@ -419,7 +430,7 @@ class AppNotice {
       title: json['title'] as String,
       body: json['body'] as String? ?? '',
       createdAt: DateTime.parse(json['createdAt'] as String),
-      read: json['read'] as bool? ?? false,
+      read: json['read'] as bool? ?? json['readAt'] != null,
       expenseId: json['expenseId'] as String?,
       kind: json['kind'] as String? ?? 'info',
     );
@@ -532,8 +543,7 @@ class RecurringTemplate {
       };
 
   factory RecurringTemplate.fromJson(Map<String, dynamic> json) {
-    final amountPaise = json['amountPaise'] as int? ??
-        ((json['amountInr'] as num?) != null ? ((json['amountInr'] as num) * 100).round() : 0);
+    final amountPaise = paiseFromJson(json);
     return RecurringTemplate(
       id: json['id'] as String,
       title: json['title'] as String? ?? json['merchant'] as String? ?? 'Recurring',

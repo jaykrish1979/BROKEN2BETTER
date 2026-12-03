@@ -107,7 +107,15 @@ class JaspApi {
       'tripId': f.tripId,
       'limit': '100',
     });
-    return _asList(body).map(Expense.fromJson).toList();
+    final out = <Expense>[];
+    for (final row in _asList(body)) {
+      try {
+        out.add(Expense.fromJson(row));
+      } catch (_) {
+        // Skip a malformed row rather than dropping the whole list.
+      }
+    }
+    return out;
   }
 
   Future<Expense> getExpense(String id) async {

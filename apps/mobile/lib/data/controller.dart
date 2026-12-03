@@ -127,15 +127,20 @@ class JaspController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login({required String pin}) async {
+  Future<void> login({String? pin, String? email, String? password}) async {
     busy = true;
     lastError = null;
     notifyListeners();
     try {
-      try {
-        session = await api.loginWithPin(pin: pin);
-      } catch (_) {
-        session = _localPinLogin(pin);
+      if (email != null && email.isNotEmpty && password != null && password.isNotEmpty) {
+        session = await api.login(email: email, password: password);
+      } else {
+        final enteredPin = pin?.trim() ?? '';
+        try {
+          session = await api.loginWithPin(pin: enteredPin);
+        } catch (_) {
+          session = _localPinLogin(enteredPin);
+        }
       }
       lastEmail = session!.user.email;
       await _store.setJson(_kLastEmail, {'email': lastEmail});
@@ -807,26 +812,34 @@ class JaspController extends ChangeNotifier {
       final catsF = api.categories();
       final paysF = api.paymentMethods();
       final expsF = api.expenses();
-      final tpsF = api.trips();
-      final setsF = api.settlements();
-      final budsF = api.budgets();
-      final notesF = api.notices();
       final users = await usersF;
       final cats = await catsF;
       final pays = await paysF;
       final exps = await expsF;
-      final tps = await tpsF;
-      final sets = await setsF;
-      final buds = await budsF;
-      final notes = await notesF;
-      List<RecurringTemplate> rec = const [];
-      List<ReceiptInboxItem> recpts = const [];
+      List<Trip> tps = snapshot.trips;
+      List<Settlement> sets = snapshot.settlements;
+      List<Budget> buds = snapshot.budgets;
+      List<AppNotice> notes = snapshot.notices;
+      List<RecurringTemplate> rec = snapshot.recurring;
+      List<ReceiptInboxItem> recpts = snapshot.receipts;
+      try {
+        tps = await api.trips();
+      } catch (_) {/* optional */}
+      try {
+        sets = await api.settlements();
+      } catch (_) {/* optional */}
+      try {
+        buds = await api.budgets();
+      } catch (_) {/* optional */}
+      try {
+        notes = await api.notices();
+      } catch (_) {/* optional */}
       try {
         rec = await api.recurring();
-      } on ApiException {/* optional */}
+      } catch (_) {/* optional */}
       try {
         recpts = await api.attachments();
-      } on ApiException {/* optional */}
+      } catch (_) {/* optional */}
       snapshot = Snapshot(
         users: users.isEmpty ? demoUsers : users,
         categories: cats.isEmpty ? seededCategories : cats,
@@ -841,7 +854,7 @@ class JaspController extends ChangeNotifier {
         reports: snapshot.reports,
       );
       await _persistSnapshot();
-    } on ApiException {
+    } catch (_) {
       // Keep cached snapshot if any. Never insert dummy expenses.
     }
   }

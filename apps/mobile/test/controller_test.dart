@@ -193,21 +193,26 @@ class _LiveClient extends http.BaseClient {
         'user': jayan.toJson(),
       };
     } else if (path.endsWith('/expenses')) {
-      payload = [
-        {
-          'id': 'exp-live',
-          'title': expenseTitle,
-          'amountInr': 120,
-          'visibility': 'personal',
-          'ownerId': jayan.id,
-          'paidByUserId': jayan.id,
-          'occurredOn': '2026-12-03',
-          'createdAt': '2026-12-03T00:00:00.000Z',
-          'participants': [
-            {'userId': jayan.id, 'sharePaise': 12000},
-          ],
-        },
-      ];
+      payload = {
+        'items': [
+          {
+            'id': 'exp-live',
+            'merchant': expenseTitle,
+            'amountInr': '120.00',
+            'visibility': 'personal',
+            'ownerId': jayan.id,
+            'paidByUserId': jayan.id,
+            'occurredOn': '2026-12-03',
+            'createdAt': '2026-12-03T00:00:00.000Z',
+            'participants': [
+              {'userId': jayan.id, 'shareAmountInr': '120.00', 'percentage': '100.0000', 'shares': '1.0000'},
+            ],
+          },
+        ],
+        'total': 1,
+        'page': 1,
+        'limit': 100,
+      };
     }
     final bytes = utf8.encode(jsonEncode(payload));
     return http.StreamedResponse(
