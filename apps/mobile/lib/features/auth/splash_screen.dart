@@ -52,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.account_balance_wallet, size: 72, color: Theme.of(context).colorScheme.primary),
+              Image.asset('assets/icon/jasp.png', width: 96, height: 96),
               const SizedBox(height: 16),
               Text('JASP', style: Theme.of(context).textTheme.displaySmall),
               const Text('Joint And Shared Payments'),
