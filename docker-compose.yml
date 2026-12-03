@@ -32,6 +32,7 @@ services:
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_DAYS: 7
       SEED_PASSWORD: JaspPhase1!
+      SKIP_DEMO_SEED: "1"
       STORAGE_BACKEND: local
       UPLOADS_DIR: /app/uploads
     ports:

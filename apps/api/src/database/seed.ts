@@ -16,15 +16,9 @@ import { TripMember } from '../trips/trip-member.entity';
 import { Budget } from '../budgets/budget.entity';
 import { RecurringExpense } from '../recurring/recurring-expense.entity';
 import { Notification } from '../notifications/notification.entity';
+import { skipDemoSeed } from './skip-demo-seed';
 
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'JaspPhase1!';
-
-function skipDemoSeed(): boolean {
-  const flag = (process.env.SKIP_DEMO_SEED ?? '').trim().toLowerCase();
-  if (['1', 'true', 'yes'].includes(flag)) return true;
-  if (['0', 'false', 'no'].includes(flag)) return false;
-  return process.env.NODE_ENV === 'production';
-}
 
 const IDS = {
   roavan: ROAVAN_GROUP.id,
@@ -99,7 +93,7 @@ async function run() {
   if (skipDemoSeed()) {
     // eslint-disable-next-line no-console
     console.log(
-      'JASP seed: users upserted; skipping demo expenses/budgets/recurring (NODE_ENV=production or SKIP_DEMO_SEED).',
+      'JASP seed: users upserted; skipping demo expenses/budgets/recurring (off unless SEED_DEMO=1).',
     );
     await dataSource.destroy();
     return;

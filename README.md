@@ -82,6 +82,8 @@ docker compose up --build
 - OpenAPI UI: http://localhost:3000/v1/docs
 - OpenAPI JSON: http://localhost:3000/v1/docs-json
 
+`npm run seed` upserts Jayan and Shinoj only. Demo merchants (Local tiffin, Saffron Kitchen, Baga Inn, HP Petrol Pump) stay off unless you set `SEED_DEMO=1`. The API image bakes `SKIP_DEMO_SEED=1` so a container restart cannot restore dummy rows.
+
 Seed logins (password from `SEED_PASSWORD`, default **`JaspPhase1!`**):
 
 | Person | email |
