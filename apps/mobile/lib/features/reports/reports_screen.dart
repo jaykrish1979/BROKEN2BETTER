@@ -75,7 +75,7 @@ class _Section extends StatelessWidget {
     final closed = app.closedReport(year: year, month: month, kind: kind);
     final snap = closed?.snapshot ?? app.liveMonthSnapshot(year: year, month: month, kind: kind);
     final total = ((num.tryParse('${snap['totalInr']}') ?? 0) * 100).round();
-    final count = snap['count'] as int? ?? 0;
+    final count = asInt(snap['count']) ?? 0;
     final cats = ((snap['byCategory'] as List?) ?? const []).cast<dynamic>();
     return Card(
       child: Padding(
