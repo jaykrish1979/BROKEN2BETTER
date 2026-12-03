@@ -1,7 +1,7 @@
 name: jasp_mobile
 description: JASP Android client — personal and shared expenses, OCR prefill, budgets, analytics.
 publish_to: "none"
-version: 0.6.4+11
+version: 0.6.5+12
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -31,3 +31,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/jasp.png

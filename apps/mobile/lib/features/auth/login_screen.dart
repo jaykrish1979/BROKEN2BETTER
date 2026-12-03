@@ -75,6 +75,10 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 24),
+            Center(
+              child: Image.asset('assets/icon/jasp.png', width: 88, height: 88),
+            ),
+            const SizedBox(height: 16),
             Text('Sign in', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             const Text(
